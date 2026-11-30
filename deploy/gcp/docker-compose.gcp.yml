@@ -1,0 +1,65 @@
+# GCP pilot (Stage 1): the same stack as docker-compose.yml on one Compute Engine VM, with Caddy in front for HTTPS.
+# Use together with the base file, from the repository root:
+#
+#   docker compose -f docker-compose.yml -f deploy/gcp/docker-compose.gcp.yml up -d --build
+#
+# Not production: the production checks (managed KMS and secrets, alert channel) are not met yet, so keep real
+# client documents out of it (docs/operations/production-deployment.md). See deploy/gcp/README.md.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  # The only service that listens on the internet: 80 (redirects to HTTPS, certificate checks) and 443.
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      GARUDA_DOMAIN: ${GARUDA_DOMAIN:?set GARUDA_DOMAIN in .env (for example garuda.example.com)}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env (Let's Encrypt expiry notices)}
+      # Optional second lock in front of Garuda's own sign-in during the pilot (see README).
+      PILOT_USER: ${PILOT_USER:-}
+      PILOT_PASSWORD_HASH: ${PILOT_PASSWORD_HASH:-}
+    volumes:
+      - ./deploy/gcp/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    logging: *logging
+
+  api:
+    environment:
+      # Behind TLS: Secure cookies, and links in emails point at the real address.
+      SDLC_COOKIE_SECURE: "true"
+      SDLC_PUBLIC_BASE_URL: https://${GARUDA_DOMAIN}
+    logging: *logging
+
+  worker:
+    logging: *logging
+
+  web:
+    logging: *logging
+
+  db:
+    logging: *logging
+
+  clamav:
+    logging: *logging
+
+  devbox:
+    logging: *logging
+
+  devbox-proxy:
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:

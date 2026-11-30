@@ -1,0 +1,22 @@
+# HTTPS for Garuda on the GCP pilot VM. Caddy obtains and renews the Let's Encrypt certificate for GARUDA_DOMAIN by
+# itself (the domain's A record must point at the VM's static IP, and ports 80 and 443 must be open).
+{
+	email {$ACME_EMAIL}
+}
+
+{$GARUDA_DOMAIN} {
+	encode zstd gzip
+
+	# Optional pilot lock: a browser password prompt in front of Garuda's own sign-in. Turn it on by setting
+	# PILOT_USER and PILOT_PASSWORD_HASH in .env (README, "Extra lock") and removing the # on the three lines below.
+	# basic_auth {
+	# 	{$PILOT_USER} {$PILOT_PASSWORD_HASH}
+	# }
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy web:8080
+}
