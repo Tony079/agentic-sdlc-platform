@@ -13,19 +13,24 @@ export function AuthLayout({ children, variant = 'client' }: { children: ReactNo
         <div>
           {variant === 'client' ? (
             <>
-              <h2>From business need to an approved specification.</h2>
+              <h2>From business need to reviewed, working code.</h2>
               <p>
-                Submit requirements, share documents and repositories, answer clarifications and approve the business
-                requirements document, all in one secure workspace for your organisation.
+                Submit a requirement and Garuda&apos;s AI agents take it through the business requirements document,
+                technical design, estimate and delivery plan, then write the code as pull requests. Your team reviews
+                and approves every step.
               </p>
               <ul className="auth-points">
                 <li>
-                  <Icon name="shieldCheck" className="icon" />
-                  <span>Your organisation&apos;s data is isolated at the database level.</span>
+                  <Icon name="sparkles" className="icon" />
+                  <span>AI agents draft each stage; people approve before anything moves on.</span>
                 </li>
                 <li>
-                  <Icon name="users" className="icon" />
-                  <span>Access follows the projects you belong to and your role in each.</span>
+                  <Icon name="git" className="icon" />
+                  <span>Code arrives as pull requests on your own repository. Garuda never merges.</span>
+                </li>
+                <li>
+                  <Icon name="shieldCheck" className="icon" />
+                  <span>Your organisation&apos;s data is isolated at the database level.</span>
                 </li>
                 <li>
                   <Icon name="activity" className="icon" />
@@ -50,7 +55,7 @@ export function AuthLayout({ children, variant = 'client' }: { children: ReactNo
             </>
           )}
         </div>
-        <div className="foot">Garuda · Secure requirements platform</div>
+        <div className="foot">Garuda · AI-assisted software delivery</div>
       </aside>
       <main className="auth-panel">
         <div className="auth-card">{children}</div>
