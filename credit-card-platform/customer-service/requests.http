@@ -1,0 +1,53 @@
+### 1. Apply for a credit card (IntelliJ HTTP client / VS Code REST Client)
+POST http://localhost:8081/api/v1/applications
+Content-Type: application/json
+
+{
+  "personalDetails": {
+    "firstName": "John",
+    "lastName": "Doe",
+    "dateOfBirth": "1990-05-20",
+    "email": "john.doe@example.com",
+    "mobileNumber": "+919876543210",
+    "address": "221B Baker Street, London"
+  },
+  "employmentDetails": {
+    "employmentType": "SALARIED",
+    "employerName": "HCL Technologies",
+    "designation": "Senior Engineer",
+    "annualSalary": 250000,
+    "existingCreditCards": 1
+  },
+  "identityDocument": {
+    "documentType": "PASSPORT",
+    "documentNumber": "A1234567"
+  }
+}
+
+### 2. Track the application (replace the id)
+GET http://localhost:8081/api/v1/applications/{{applicationId}}
+
+### 3. Customer profile with credit score (replace the id)
+GET http://localhost:8081/api/v1/customers/{{customerId}}
+
+### 4. Validation failure example -> 400
+POST http://localhost:8081/api/v1/applications
+Content-Type: application/json
+
+{
+  "personalDetails": { "firstName": "", "lastName": "Doe", "dateOfBirth": "2030-01-01",
+                       "email": "bad", "mobileNumber": "12", "address": "x" },
+  "employmentDetails": { "employmentType": "SALARIED", "annualSalary": -5, "existingCreditCards": 0 },
+  "identityDocument": { "documentType": "PAN", "documentNumber": "12345" }
+}
+
+### 5. Business rule failure example (under 18) -> 422
+POST http://localhost:8081/api/v1/applications
+Content-Type: application/json
+
+{
+  "personalDetails": { "firstName": "Tom", "lastName": "Young", "dateOfBirth": "2012-01-01",
+                       "email": "tom@example.com", "mobileNumber": "+919876543211", "address": "12 Main Road, Chennai" },
+  "employmentDetails": { "employmentType": "STUDENT", "annualSalary": 0, "existingCreditCards": 0 },
+  "identityDocument": { "documentType": "NATIONAL_ID", "documentNumber": "123456789012" }
+}

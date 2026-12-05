@@ -1,0 +1,157 @@
+package com.zbank.customer.service;
+
+import com.zbank.customer.TestData;
+import com.zbank.customer.domain.ApplicationStatus;
+import com.zbank.customer.domain.CreditCardApplication;
+import com.zbank.customer.domain.Customer;
+import com.zbank.customer.domain.DocumentType;
+import com.zbank.customer.dto.ApplicationResponse;
+import com.zbank.customer.dto.PersonalDetailsRequest;
+import com.zbank.customer.event.ApplicationSubmittedEvent;
+import com.zbank.customer.exception.BusinessValidationException;
+import com.zbank.customer.exception.DuplicateApplicationException;
+import com.zbank.customer.exception.ResourceNotFoundException;
+import com.zbank.customer.mapper.CustomerMapper;
+import com.zbank.customer.repository.CreditCardApplicationRepository;
+import com.zbank.customer.repository.CustomerRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CustomerApplicationServiceTest {
+
+    @Mock
+    private CustomerRepository customerRepository;
+    @Mock
+    private CreditCardApplicationRepository applicationRepository;
+    @Mock
+    private ApplicationEligibilityValidator eligibilityValidator;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @InjectMocks
+    private CustomerApplicationService service;
+
+    @Test
+    void newCustomerApplicationIsSavedAndEventRaised() {
+        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
+                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.empty());
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ApplicationResponse response = service.submitApplication(TestData.validRequest());
+
+        assertThat(response.status()).isEqualTo(ApplicationStatus.SUBMITTED);
+        assertThat(response.applicationId()).isNotNull();
+
+        ArgumentCaptor<ApplicationSubmittedEvent> event = ArgumentCaptor.forClass(ApplicationSubmittedEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().applicationId()).isEqualTo(response.applicationId());
+        assertThat(event.getValue().annualSalary()).isEqualByComparingTo("250000");
+        assertThat(event.getValue().existingCreditCards()).isEqualTo(1);
+        assertThat(event.getValue().documentNumber()).isEqualTo("A1234567");
+    }
+
+    @Test
+    void documentNumberIsNormalisedBeforeLookup() {
+        var request = TestData.requestWith(TestData.personal(), TestData.employment(), TestData.passport(" a1234567 "));
+        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
+                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.empty());
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.submitApplication(request);
+
+        ArgumentCaptor<Customer> customer = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).save(customer.capture());
+        assertThat(customer.getValue().getIdentityDocument().getDocumentNumber()).isEqualTo("A1234567");
+        assertThat(customer.getValue().getEmail()).isEqualTo("john.doe@example.com");
+    }
+
+    @Test
+    void existingCustomerWithActiveApplicationIsRejected() {
+        Customer existing = CustomerMapper.toCustomer(TestData.validRequest());
+        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
+                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.of(existing));
+        when(applicationRepository.existsByCustomerIdAndStatusIn(eq(existing.getId()), anyCollection()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.submitApplication(TestData.validRequest()))
+                .isInstanceOf(DuplicateApplicationException.class);
+        verify(applicationRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void existingCustomerWithoutActiveApplicationCanReapply() {
+        Customer existing = CustomerMapper.toCustomer(TestData.validRequest());
+        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
+                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.of(existing));
+        when(applicationRepository.existsByCustomerIdAndStatusIn(eq(existing.getId()), anyCollection()))
+                .thenReturn(false);
+        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ApplicationResponse response = service.submitApplication(TestData.validRequest());
+
+        assertThat(response.customerId()).isEqualTo(existing.getId());
+        verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void documentOwnedBySomeoneElseIsRejected() {
+        Customer existing = CustomerMapper.toCustomer(TestData.validRequest());
+        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
+                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.of(existing));
+        PersonalDetailsRequest p = TestData.personal();
+        var impostor = TestData.requestWith(
+                new PersonalDetailsRequest("Jane", p.lastName(), p.dateOfBirth(), p.email(), p.mobileNumber(), p.address()),
+                TestData.employment(), TestData.passport("A1234567"));
+
+        assertThatThrownBy(() -> service.submitApplication(impostor))
+                .isInstanceOf(BusinessValidationException.class)
+                .extracting("code").isEqualTo("IDENTITY_MISMATCH");
+    }
+
+    @Test
+    void businessValidationFailureStopsProcessing() {
+        org.mockito.Mockito.doThrow(new BusinessValidationException("APPLICANT_UNDERAGE", "too young"))
+                .when(eligibilityValidator).validate(any());
+
+        assertThatThrownBy(() -> service.submitApplication(TestData.validRequest()))
+                .isInstanceOf(BusinessValidationException.class);
+        verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void unknownApplicationIsNotFound() {
+        UUID id = UUID.randomUUID();
+        when(applicationRepository.findWithCustomerById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getApplication(id)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void customerResponseMasksDocumentNumber() {
+        Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
+        when(customerRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
+
+        assertThat(service.getCustomer(customer.getId()).maskedDocumentNumber()).isEqualTo("****4567");
+    }
+}
