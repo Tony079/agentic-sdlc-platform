@@ -6,10 +6,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 /**
  * Customer Service - entry point of the Z Bank credit card journey.
  *
- * <p>Owns customer onboarding data (basic, employment and identity information) and the
- * lifecycle of a credit card application. It publishes an application-submitted event to Kafka
- * and keeps the customer's credit score and application status in sync by consuming events
- * from the Credit Rating Service and the Card Service.
+ * <p>Captures a new customer's credit card application (basic, address, employment and identity
+ * information), stores it and publishes an application-submitted event to Kafka so that the
+ * Credit Rating Service can run the credit check.
  */
 @SpringBootApplication
 public class CustomerServiceApplication {

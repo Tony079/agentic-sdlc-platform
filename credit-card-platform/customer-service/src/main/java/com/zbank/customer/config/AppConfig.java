@@ -21,6 +21,6 @@ public class AppConfig {
         return new OpenAPI().info(new Info()
                 .title("Z Bank - Customer Service API")
                 .version("v1")
-                .description("Apply for a new credit card and track the application and customer credit score."));
+                .description("Apply for a new credit card: capture and validate the customer's details."));
     }
 }

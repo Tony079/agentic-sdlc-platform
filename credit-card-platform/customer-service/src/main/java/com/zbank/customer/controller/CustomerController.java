@@ -25,7 +25,7 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
-    @Operation(summary = "Customer profile with current credit score (document number masked)")
+    @Operation(summary = "Captured customer details (document number masked)")
     public CustomerResponse getCustomer(@PathVariable UUID customerId) {
         return applicationService.getCustomer(customerId);
     }
