@@ -1,5 +1,7 @@
 # API Contract: Z Bank Credit Card Application, v1.1
 
+> **Superseded by [API-Contract-v1.2.md](API-Contract-v1.2.md).** Kept for history.
+
 Base path: `/api/v1`. Media type: `application/json; charset=UTF-8`. Timestamps use ISO-8601 local date-time (`2026-12-05T11:30:00`). The machine-readable version is in [openapi.yaml](openapi.yaml). Requirement IDs (FR-*, D-*) refer to [PRD-v0.1.md](PRD-v0.1.md).
 
 ## 1. Endpoint summary

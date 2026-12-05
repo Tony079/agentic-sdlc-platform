@@ -1,5 +1,7 @@
 # Technical Design Document: Z Bank Credit Card Application
 
+> **Superseded by [TDD-v0.2.md](TDD-v0.2.md).** Kept for history.
+
 **Version:** 0.1 **Status:** Draft for review **Implements:** [PRD-v0.1.md](PRD-v0.1.md) and [API-Contract-v1.1.md](API-Contract-v1.1.md) **Stack:** Spring Boot 3.3, Java 17, H2, Maven
 
 Labels: **[Fact]**, **[Assumption]**, **[Decision]**, **[Open]**, as in the PRD.

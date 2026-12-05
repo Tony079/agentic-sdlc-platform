@@ -1,52 +1,122 @@
 openapi: 3.0.3
 info:
   title: Z Bank Credit Card Application API
-  version: 1.1.0
-  description: >
-    HCL Hackathon use case. Apply for a credit card, credit scoring, card allocation,
-    and first-time PIN change. See API-Contract-v1.1.md and PRD-v0.1.md.
+  version: 1.2.0
+  description: HCL Hackathon use case, Z Bank. Apply, credit scoring, card allocation, first-time PIN change. One
+    Spring Boot application with an H2 database. All business endpoints need a bearer JWT. See API-Contract-v1.2.md,
+    PRD-v0.2.md and TDD-v0.2.md.
 servers:
-  - url: http://localhost:8080/api/v1
+- url: http://localhost:8080/api/v1
+  description: Local (mvn spring-boot:run)
 tags:
-  - name: Customers
-  - name: Credit Score
-  - name: Cards
-  - name: Auth
-
+- name: Users
+- name: Customers
+- name: Credit Score
+- name: Cards
+- name: Auth
 paths:
+  /users/register:
+    post:
+      tags:
+      - Users
+      operationId: registerUser
+      summary: Create a CUSTOMER user account
+      security: []
+      requestBody: &id001
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCredentials'
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UserCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /users/token:
+    post:
+      tags:
+      - Users
+      operationId: issueToken
+      summary: Log in and obtain a JWT
+      security: []
+      requestBody: *id001
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /customers:
     post:
-      tags: [Customers]
+      tags:
+      - Customers
       operationId: applyForCard
       summary: Submit a credit card application
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CustomerApplicationRequest' }
+            schema:
+              $ref: '#/components/schemas/CustomerApplicationRequest'
       responses:
         '201':
           description: Application submitted
           headers:
-            Location: { schema: { type: string }, description: URI of the created customer }
+            Location:
+              schema:
+                type: string
+              description: URI of the created customer
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/ApplicationCreated' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '500': { $ref: '#/components/responses/ServerError' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ApplicationCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /customers/{customerId}:
     get:
-      tags: [Customers]
+      tags:
+      - Customers
       operationId: getCustomer
       summary: Get customer profile
-      parameters: [ { $ref: '#/components/parameters/CustomerId' } ]
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
       responses:
         '200':
           description: Customer profile
@@ -54,18 +124,25 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/CustomerResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CustomerResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /customers/{customerId}/credit-score:
     post:
-      tags: [Credit Score]
+      tags:
+      - Credit Score
       operationId: calculateCreditScore
       summary: Calculate (or return the bureau) credit score and store it
-      parameters: [ { $ref: '#/components/parameters/CustomerId' } ]
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
       responses:
         '200':
           description: Score calculated or returned
@@ -73,17 +150,26 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/CreditScore' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CreditScore'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     get:
-      tags: [Credit Score]
+      tags:
+      - Credit Score
       operationId: getCreditScore
       summary: Read stored credit score
-      parameters: [ { $ref: '#/components/parameters/CustomerId' } ]
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
       responses:
         '200':
           description: Stored score
@@ -91,18 +177,25 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/CreditScore' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CreditScore'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /cards/allocate/{customerId}:
     post:
-      tags: [Cards]
+      tags:
+      - Cards
       operationId: allocateCard
       summary: Approve and issue a card, or request additional documents
-      parameters: [ { $ref: '#/components/parameters/CustomerId' } ]
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
       responses:
         '201':
           description: Card issued (score >= 150)
@@ -110,29 +203,36 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/CardAllocated' }
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CardAllocated'
         '200':
           description: Additional documents required (score < 150)
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/AllocationPending' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AllocationPending'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
   /customers/{customerId}/cards:
     get:
-      tags: [Cards]
+      tags:
+      - Cards
       operationId: listCards
       summary: List the customer's cards
-      parameters: [ { $ref: '#/components/parameters/CustomerId' } ]
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
       responses:
         '200':
           description: Cards (possibly empty)
@@ -140,24 +240,31 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: { $ref: '#/components/schemas/CardSummary' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/CardSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /auth/login:
     post:
-      tags: [Auth]
+      tags:
+      - Auth
       operationId: firstTimeLogin
       summary: Verify first-time credentials
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LoginRequest' }
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
           description: Verified
@@ -165,25 +272,33 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/LoginResult' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '423': { $ref: '#/components/responses/Locked' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LoginResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '423':
+          $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /cards/change-pin:
     put:
-      tags: [Cards]
+      tags:
+      - Cards
       operationId: changePin
       summary: Replace the default (first-time) PIN
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ChangePinRequest' }
+            schema:
+              $ref: '#/components/schemas/ChangePinRequest'
       responses:
         '200':
           description: PIN changed
@@ -191,149 +306,357 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/SuccessEnvelope'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/ChangePinResult' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '423': { $ref: '#/components/responses/Locked' }
-
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ChangePinResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '423':
+          $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /customers/{customerId}/document/image:
+    post:
+      tags:
+      - Customers
+      operationId: uploadDocumentImage
+      summary: (P2) Upload identity document image (DocImg)
+      parameters:
+      - $ref: '#/components/parameters/CustomerId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPG, PNG or PDF, at most 2 MB
+      responses:
+        '204':
+          description: Stored
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: FILE_TOO_LARGE
+          content: &id002
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '415':
+          description: UNSUPPORTED_FILE_TYPE
+          content: *id002
 components:
   parameters:
     CustomerId:
       name: customerId
       in: path
       required: true
-      schema: { type: integer, format: int64, minimum: 1 }
-
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
   responses:
     BadRequest:
       description: VALIDATION_FAILED or MALFORMED_REQUEST
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unauthorized:
       description: INVALID_CREDENTIALS
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     NotFound:
       description: CUSTOMER_NOT_FOUND or SCORE_NOT_AVAILABLE
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Conflict:
       description: DUPLICATE_APPLICATION, SCORE_NOT_AVAILABLE, CARD_ALREADY_ISSUED, PIN_ALREADY_CHANGED or CONCURRENT_UPDATE
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        or USERNAME_TAKEN
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unprocessable:
       description: INVALID_CUSTOMER_DATA
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Locked:
       description: CARD_LOCKED
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     ServerError:
       description: INTERNAL_ERROR
-      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
-
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthenticated:
+      description: UNAUTHENTICATED (missing/invalid/expired JWT) or INVALID_CREDENTIALS
+      content: *id002
+    Forbidden:
+      description: FORBIDDEN (resource owned by another customer)
+      content: *id002
+    TooManyRequests:
+      description: RATE_LIMITED
+      content: *id002
   schemas:
     SuccessEnvelope:
       type: object
-      required: [success]
+      required:
+      - success
       properties:
-        success: { type: boolean, example: true }
-        message: { type: string }
-
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
     ErrorEnvelope:
       type: object
-      required: [success, errorCode, message, timestamp]
+      required:
+      - success
+      - errorCode
+      - message
+      - timestamp
       properties:
-        success: { type: boolean, example: false }
+        success:
+          type: boolean
+          example: false
         errorCode:
           type: string
-          enum: [VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CREDENTIALS, CUSTOMER_NOT_FOUND,
-                 SCORE_NOT_AVAILABLE, DUPLICATE_APPLICATION, CARD_ALREADY_ISSUED, PIN_ALREADY_CHANGED,
-                 INVALID_CUSTOMER_DATA, CARD_LOCKED, CONCURRENT_UPDATE, INTERNAL_ERROR]
-        message: { type: string }
+          enum:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - INVALID_CREDENTIALS
+          - CUSTOMER_NOT_FOUND
+          - SCORE_NOT_AVAILABLE
+          - DUPLICATE_APPLICATION
+          - CARD_ALREADY_ISSUED
+          - PIN_ALREADY_CHANGED
+          - INVALID_CUSTOMER_DATA
+          - CARD_LOCKED
+          - CONCURRENT_UPDATE
+          - UNAUTHENTICATED
+          - FORBIDDEN
+          - USERNAME_TAKEN
+          - RATE_LIMITED
+          - FILE_TOO_LARGE
+          - UNSUPPORTED_FILE_TYPE
+          - INTERNAL_ERROR
+        message:
+          type: string
         errors:
           type: array
           items:
             type: object
             properties:
-              field: { type: string }
-              rejectedValue: { nullable: true, description: Never set for PIN, card or document numbers }
-              message: { type: string }
-        path: { type: string }
-        timestamp: { type: string, format: date-time }
-        traceId: { type: string }
-
+              field:
+                type: string
+              rejectedValue:
+                nullable: true
+                description: Never set for PIN
+                card or document numbers: null
+              message:
+                type: string
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string
     Name:
       type: string
-      pattern: "^[A-Za-z][A-Za-z '\\-]{0,49}$"
-
+      pattern: ^[A-Za-z][A-Za-z '\-]{0,49}$
     Email:
       type: string
       format: email
       maxLength: 100
-
     AddressRequest:
       type: object
-      required: [addressLine1, adrsType, city, state, country, pincode]
+      required:
+      - addressLine1
+      - adrsType
+      - city
+      - state
+      - country
+      - pincode
       properties:
-        addressLine1: { type: string, minLength: 1, maxLength: 100 }
-        addressLine2: { type: string, maxLength: 100 }
-        adrsType: { type: string, enum: [PERMANENT, CURRENT, OFFICE] }
-        city: { type: string, pattern: "^[A-Za-z ]{2,50}$" }
-        state: { type: string, pattern: "^[A-Za-z ]{2,50}$" }
-        country: { type: string, pattern: "^[A-Za-z ]{2,50}$" }
-        pincode: { type: integer, minimum: 100000, maximum: 999999 }
-
+        addressLine1:
+          type: string
+          minLength: 1
+          maxLength: 100
+        addressLine2:
+          type: string
+          maxLength: 100
+        adrsType:
+          type: string
+          enum:
+          - PERMANENT
+          - CURRENT
+          - OFFICE
+        city:
+          type: string
+          pattern: ^[A-Za-z ]{2,50}$
+        state:
+          type: string
+          pattern: ^[A-Za-z ]{2,50}$
+        country:
+          type: string
+          pattern: ^[A-Za-z ]{2,50}$
+        pincode:
+          type: integer
+          minimum: 100000
+          maximum: 999999
     AddressResponse:
       allOf:
-        - $ref: '#/components/schemas/AddressRequest'
-        - type: object
-          properties:
-            id: { type: integer, format: int64 }
-
+      - $ref: '#/components/schemas/AddressRequest'
+      - type: object
+        properties:
+          id:
+            type: integer
+            format: int64
     DocumentRequest:
       type: object
-      required: [docType, docNumber]
+      required:
+      - docType
+      - docNumber
       description: docNumber pattern depends on docType (PRD section 8.2).
       properties:
-        docType: { type: string, enum: [PASSPORT, PAN, AADHAAR, DRIVING_LICENCE, VOTER_ID] }
-        docNumber: { type: string, minLength: 8, maxLength: 16 }
+        docType:
+          type: string
+          enum:
+          - PASSPORT
+          - PAN
+          - AADHAAR
+          - DRIVING_LICENCE
+          - VOTER_ID
+        docNumber:
+          type: string
+          minLength: 8
+          maxLength: 16
         verificationStatus:
           type: string
-          enum: [PENDING]
+          enum:
+          - PENDING
           description: Ignored on input; server always sets PENDING.
-
     DocumentResponse:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        docType: { type: string }
-        docNumber: { type: string, description: Masked, last 4 characters only, example: XXXX4567 }
-        verificationStatus: { type: string, enum: [PENDING] }
-
+        id:
+          type: integer
+          format: int64
+        docType:
+          type: string
+        docNumber:
+          type: string
+          description: Masked
+          last 4 characters only: null
+          example: XXXX4567
+        verificationStatus:
+          type: string
+          enum:
+          - PENDING
+        hasDocImg:
+          type: boolean
     CustomerApplicationRequest:
       type: object
-      required: [firstName, lastName, dateOfBirth, gender, mobile, emailAddress1, empStatus,
-                 empType, totalIncome, noOfCards, address, document]
+      required:
+      - firstName
+      - lastName
+      - dateOfBirth
+      - gender
+      - mobile
+      - emailAddress1
+      - empStatus
+      - empType
+      - totalIncome
+      - noOfCards
+      - address
+      - document
       properties:
-        firstName: { $ref: '#/components/schemas/Name' }
-        middleName: { $ref: '#/components/schemas/Name' }
-        lastName: { $ref: '#/components/schemas/Name' }
-        dateOfBirth: { type: string, format: date-time, description: Applicant must be 18-100 years old }
-        gender: { type: string, enum: [M, F, O] }
-        mobile: { type: string, pattern: "^[6-9][0-9]{9}$" }
-        emailAddress1: { $ref: '#/components/schemas/Email' }
-        emailAddress2: { $ref: '#/components/schemas/Email' }
+        firstName:
+          $ref: '#/components/schemas/Name'
+        middleName:
+          $ref: '#/components/schemas/Name'
+        lastName:
+          $ref: '#/components/schemas/Name'
+        dateOfBirth:
+          type: string
+          format: date-time
+          description: Applicant must be 18-100 years old
+        gender:
+          type: string
+          enum:
+          - M
+          - F
+          - O
+        mobile:
+          type: string
+          pattern: ^[6-9][0-9]{9}$
+        emailAddress1:
+          $ref: '#/components/schemas/Email'
+        emailAddress2:
+          $ref: '#/components/schemas/Email'
         emailAdress2:
-          allOf: [ { $ref: '#/components/schemas/Email' } ]
+          allOf:
+          - $ref: '#/components/schemas/Email'
           deprecated: true
           description: Alias of emailAddress2 kept for v1.0 compatibility.
-        empStatus: { type: string, enum: [ACTIVE, INACTIVE, RETIRED, STUDENT] }
-        empType: { type: string, enum: [SALARIED, SELF_EMPLOYED, UNEMPLOYED] }
-        orgName: { type: string, minLength: 2, maxLength: 100, description: Required unless empType is UNEMPLOYED }
-        totalIncome: { type: number, minimum: 0, maximum: 999999999.99, description: Annual income in USD }
-        noOfCards: { type: integer, minimum: 0, maximum: 20 }
-        address: { $ref: '#/components/schemas/AddressRequest' }
-        document: { $ref: '#/components/schemas/DocumentRequest' }
+        empStatus:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - RETIRED
+          - STUDENT
+        empType:
+          type: string
+          enum:
+          - SALARIED
+          - SELF_EMPLOYED
+          - UNEMPLOYED
+        orgName:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Required unless empType is UNEMPLOYED
+        totalIncome:
+          type: number
+          minimum: 0
+          maximum: 999999999.99
+          description: Annual income in USD
+        noOfCards:
+          type: integer
+          minimum: 0
+          maximum: 20
+        address:
+          $ref: '#/components/schemas/AddressRequest'
+        document:
+          $ref: '#/components/schemas/DocumentRequest'
       example:
         firstName: Rahul
         middleName: Kumar
@@ -346,115 +669,313 @@ components:
         empStatus: ACTIVE
         empType: SALARIED
         orgName: ABC Technologies
-        totalIncome: 75000.00
+        totalIncome: 75000.0
         noOfCards: 1
-        address: { addressLine1: MG Road, addressLine2: Near City Mall, adrsType: PERMANENT,
-                   city: Hyderabad, state: Telangana, country: India, pincode: 500081 }
-        document: { docType: PASSPORT, docNumber: P1234567, verificationStatus: PENDING }
-
+        address:
+          addressLine1: MG Road
+          addressLine2: Near City Mall
+          adrsType: PERMANENT
+          city: Hyderabad
+          state: Telangana
+          country: India
+          pincode: 500081
+        document:
+          docType: PASSPORT
+          docNumber: P1234567
+          verificationStatus: PENDING
     ApplicationCreated:
       type: object
       properties:
-        customerId: { type: integer, format: int64, example: 1001 }
-        applicationStatus: { type: string, enum: [SUBMITTED] }
-        nextAction: { type: string, enum: [CREDIT_CHECK] }
-        createdOn: { type: string, format: date-time }
-
+        customerId:
+          type: integer
+          format: int64
+          example: 1001
+        applicationStatus:
+          type: string
+          enum:
+          - SUBMITTED
+        nextAction:
+          type: string
+          enum:
+          - CREDIT_CHECK
+        createdOn:
+          type: string
+          format: date-time
     CustomerResponse:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        firstName: { type: string }
-        middleName: { type: string }
-        lastName: { type: string }
-        dateOfBirth: { type: string, format: date-time }
-        gender: { type: string }
-        mobile: { type: string }
-        emailAddress1: { type: string }
-        emailAddress2: { type: string }
-        empStatus: { type: string }
-        empType: { type: string }
-        orgName: { type: string }
-        totalIncome: { type: number }
-        cibilScore: { type: integer, nullable: true }
-        noOfCards: { type: integer }
-        applicationStatus: { type: string, enum: [SUBMITTED, SCORED, APPROVED, DOCS_REQUIRED] }
-        address: { $ref: '#/components/schemas/AddressResponse' }
-        document: { $ref: '#/components/schemas/DocumentResponse' }
-
+        id:
+          type: integer
+          format: int64
+        firstName:
+          type: string
+        middleName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+          format: date-time
+        gender:
+          type: string
+        mobile:
+          type: string
+        emailAddress1:
+          type: string
+        emailAddress2:
+          type: string
+        empStatus:
+          type: string
+        empType:
+          type: string
+        orgName:
+          type: string
+        totalIncome:
+          type: number
+        cibilScore:
+          type: integer
+          nullable: true
+        noOfCards:
+          type: integer
+        applicationStatus:
+          type: string
+          enum:
+          - SUBMITTED
+          - SCORED
+          - APPROVED
+          - DOCS_REQUIRED
+        address:
+          $ref: '#/components/schemas/AddressResponse'
+        document:
+          $ref: '#/components/schemas/DocumentResponse'
     CreditScore:
       type: object
       properties:
-        customerId: { type: integer, format: int64 }
-        cibilScore: { type: integer, example: 150 }
-        scoreSource: { type: string, enum: [BUREAU, CALCULATED] }
-
+        customerId:
+          type: integer
+          format: int64
+        cibilScore:
+          type: integer
+          example: 150
+        scoreSource:
+          type: string
+          enum:
+          - BUREAU
+          - CALCULATED
+          description: BUREAU = from the external credit bureau (P1); CALCULATED = slide rules (also used when the
+            bureau is off or down)
     CardAllocated:
       type: object
       properties:
-        cardId: { type: integer, format: int64 }
-        customerId: { type: integer, format: int64 }
-        cardType: { type: string, enum: [PLATINUM, GOLD, VISA] }
-        maskedCardNumber: { type: string, example: XXXX-XXXX-XXXX-1234 }
-        creditLimit: { type: integer, example: 10000 }
-        expDate: { type: string, example: '2029-12' }
-        cardStatus: { type: string, enum: [ISSUED] }
-        pinStatus: { type: string, enum: [PIN_GENERATED] }
-
+        cardId:
+          type: integer
+          format: int64
+        customerId:
+          type: integer
+          format: int64
+        cardType:
+          type: string
+          enum:
+          - PLATINUM
+          - GOLD
+          - VISA
+        maskedCardNumber:
+          type: string
+          example: XXXX-XXXX-XXXX-1234
+        creditLimit:
+          type: integer
+          example: 10000
+        expDate:
+          type: string
+          example: 2029-12
+        cardStatus:
+          type: string
+          enum:
+          - ISSUED
+        pinStatus:
+          type: string
+          enum:
+          - PIN_GENERATED
+      description: CVV, PIN and full card number are never returned.
     AllocationPending:
       type: object
       properties:
-        customerId: { type: integer, format: int64 }
-        allocationStatus: { type: string, enum: [ADDITIONAL_DOCUMENTS_REQUIRED] }
-
+        customerId:
+          type: integer
+          format: int64
+        allocationStatus:
+          type: string
+          enum:
+          - ADDITIONAL_DOCUMENTS_REQUIRED
     CardSummary:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        maskedCardNumber: { type: string }
-        cardType: { type: string, enum: [PLATINUM, GOLD, VISA] }
-        creditLimit: { type: integer }
-        cardStatus: { type: string, enum: [ISSUED, ACTIVE, BLOCKED] }
-        pinStatus: { type: string, enum: [PIN_GENERATED, PIN_CHANGED] }
-        expDate: { type: string, example: '2029-12' }
-        approvedDate: { type: string, format: date-time }
-        approvedBy: { type: string, example: SYSTEM }
-
+        id:
+          type: integer
+          format: int64
+        maskedCardNumber:
+          type: string
+        cardType:
+          type: string
+          enum:
+          - PLATINUM
+          - GOLD
+          - VISA
+        creditLimit:
+          type: integer
+        cardStatus:
+          type: string
+          enum:
+          - ISSUED
+          - ACTIVE
+          - BLOCKED
+        pinStatus:
+          type: string
+          enum:
+          - PIN_GENERATED
+          - PIN_CHANGED
+        expDate:
+          type: string
+          example: 2029-12
+        approvedDate:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+          example: SYSTEM
     CardCredentials:
       type: object
-      required: [cardNumber, firstTimePin]
+      required:
+      - cardNumber
+      - firstTimePin
       description: Exactly one of documentNumber or documentId is required.
       properties:
-        cardNumber: { type: string, pattern: "^[0-9]{16}$", description: Must also pass the Luhn check }
-        firstTimePin: { type: string, pattern: "^[0-9]{6}$" }
-        documentNumber: { type: string, description: Identity document number given at apply }
-        documentId: { type: integer, format: int64, deprecated: true, description: Internal document id (v1.0) }
-
+        cardNumber:
+          type: string
+          pattern: ^[0-9]{16}$
+          description: Must also pass the Luhn check
+        firstTimePin:
+          type: string
+          pattern: ^[0-9]{6}$
+        documentNumber:
+          type: string
+          description: Identity document number given at apply
+        documentId:
+          type: integer
+          format: int64
+          deprecated: true
+          description: Internal document id (v1.0)
     LoginRequest:
-      allOf: [ { $ref: '#/components/schemas/CardCredentials' } ]
-      example: { cardNumber: '4111111111111234', firstTimePin: '482916', documentNumber: P1234567 }
-
+      allOf:
+      - $ref: '#/components/schemas/CardCredentials'
+      example:
+        cardNumber: '4111111111111234'
+        firstTimePin: '482916'
+        documentNumber: P1234567
     ChangePinRequest:
       allOf:
-        - $ref: '#/components/schemas/CardCredentials'
-        - type: object
-          required: [newPin, confirmNewPin]
-          properties:
-            newPin: { type: string, pattern: "^[0-9]{6}$", description: Not equal to firstTimePin; not trivial }
-            confirmNewPin: { type: string, pattern: "^[0-9]{6}$", description: Must equal newPin }
-      example: { cardNumber: '4111111111111234', firstTimePin: '482916', documentNumber: P1234567,
-                 newPin: '729314', confirmNewPin: '729314' }
-
+      - $ref: '#/components/schemas/CardCredentials'
+      - type: object
+        required:
+        - newPin
+        - confirmNewPin
+        properties:
+          newPin:
+            type: string
+            pattern: ^[0-9]{6}$
+            description: Not equal to firstTimePin; not trivial
+          confirmNewPin:
+            type: string
+            pattern: ^[0-9]{6}$
+            description: Must equal newPin
+      example:
+        cardNumber: '4111111111111234'
+        firstTimePin: '482916'
+        documentNumber: P1234567
+        newPin: '729314'
+        confirmNewPin: '729314'
     LoginResult:
       type: object
       properties:
-        customerId: { type: integer, format: int64 }
-        cardId: { type: integer, format: int64 }
-        actionRequired: { type: string, enum: [CHANGE_PIN] }
-
+        customerId:
+          type: integer
+          format: int64
+        cardId:
+          type: integer
+          format: int64
+        actionRequired:
+          type: string
+          enum:
+          - CHANGE_PIN
     ChangePinResult:
       type: object
       properties:
-        cardId: { type: integer, format: int64 }
-        pinStatus: { type: string, enum: [PIN_CHANGED] }
-        cardStatus: { type: string, enum: [ACTIVE] }
+        cardId:
+          type: integer
+          format: int64
+        pinStatus:
+          type: string
+          enum:
+          - PIN_CHANGED
+        cardStatus:
+          type: string
+          enum:
+          - ACTIVE
+    UserCredentials:
+      type: object
+      required:
+      - userName
+      - password
+      properties:
+        userName:
+          type: string
+          pattern: ^[A-Za-z0-9._]{4,50}$
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 64
+          description: 'Register: at least one upper-case letter, one lower-case letter, one digit and one symbol'
+      example:
+        userName: rahul.sharma
+        password: S3cure!Pass
+    UserCreated:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        userName:
+          type: string
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          example: 1800
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+          - ADMIN
+        customerId:
+          type: integer
+          format: int64
+          nullable: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+- bearerAuth: []

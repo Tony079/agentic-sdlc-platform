@@ -1,5 +1,7 @@
 # Product Requirements Document: Z Bank Credit Card Application
 
+> **Superseded by [PRD-v0.2.md](PRD-v0.2.md).** Kept for history.
+
 **Product:** Z Bank Credit Card Application (HCL Hackathon use case) **Version:** 0.1 **Status:** Draft for review. No implementation has started.
 
 Labels: **[Fact]** stated in the source inputs. **[Assumption]** believed, not confirmed. **[Decision]** the default this design uses. **[Open]** needs confirmation.
