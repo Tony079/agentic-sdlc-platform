@@ -36,6 +36,8 @@ spring:
 
 clients:
   credit-rating:
+    # rest = call credit-rating-svc; stub = score in-process (standalone demo)
+    mode: ${CREDIT_RATING_MODE:rest}
     base-url: ${CREDIT_RATING_BASE_URL:http://localhost:8082}
     connect-timeout: 2s
     read-timeout: 5s

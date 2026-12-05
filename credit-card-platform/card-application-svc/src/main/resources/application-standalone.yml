@@ -1,0 +1,25 @@
+# Run card-application-svc alone: no PostgreSQL, no Kafka, no credit-rating-svc.
+#   mvn spring-boot:run -Dspring-boot.run.profiles=standalone
+# Data is in-memory (H2 console at /h2-console, JDBC URL jdbc:h2:mem:card_application, user sa, no password).
+# Events are still written to outbox_event; set KAFKA_ENABLED=true (with Kafka on localhost:9092) to publish them.
+spring:
+  datasource:
+    url: jdbc:h2:mem:card_application;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+  kafka:
+    admin:
+      auto-create: ${KAFKA_ENABLED:false}
+    listener:
+      auto-startup: ${KAFKA_ENABLED:false}
+
+clients:
+  credit-rating:
+    mode: stub
+
+outbox:
+  publisher:
+    enabled: ${KAFKA_ENABLED:false}

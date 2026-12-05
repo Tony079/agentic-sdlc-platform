@@ -5,6 +5,7 @@ import com.zbank.application.common.web.CorrelationIdFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.util.Optional;
 
 @Component
+@ConditionalOnProperty(name = "clients.credit-rating.mode", havingValue = "rest", matchIfMissing = true)
 public class RestCreditRatingClient implements CreditRatingClient {
 
     private static final Logger log = LoggerFactory.getLogger(RestCreditRatingClient.class);

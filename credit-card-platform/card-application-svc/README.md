@@ -9,7 +9,15 @@ Accepts new credit card applications (basic, employment and identity-document de
 - **Tables (Flyway `src/main/resources/db/migration`):** `customer`, `employment_detail`, `identity_document` (number AES-GCM encrypted + peppered SHA-256), `card_application`, `outbox_event`, `processed_event`
 - **Kafka:** Produces `application.scored.v1` · Consumes `card.application.decided.v1`
 
-## Run locally
+## Run on its own (no Docker, no other services)
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=standalone
+```
+
+This uses an in-memory H2 database (console at http://localhost:8081/h2-console, JDBC URL `jdbc:h2:mem:card_application`, user `sa`). Credit scoring runs in-process with the same rules as credit-rating-svc. Kafka events are still written to the `outbox_event` table. To actually publish them, start Kafka on `localhost:9092` and run with `KAFKA_ENABLED=true`.
+
+## Run locally (full setup)
 
 Requires JDK 17+, Maven 3.9+ and Docker.
 
