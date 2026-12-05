@@ -1,9 +1,12 @@
 package com.zbank.customer.mapper;
 
+import com.zbank.customer.domain.Address;
 import com.zbank.customer.domain.CreditCardApplication;
 import com.zbank.customer.domain.Customer;
 import com.zbank.customer.domain.Employment;
 import com.zbank.customer.domain.IdentityDocument;
+import com.zbank.customer.dto.AddressRequest;
+import com.zbank.customer.dto.AddressResponse;
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
 import com.zbank.customer.dto.CustomerResponse;
@@ -30,9 +33,29 @@ public final class CustomerMapper {
                 personal.dateOfBirth(),
                 normaliseEmail(personal.email()),
                 personal.mobileNumber().trim(),
-                personal.address().trim(),
+                toAddress(personal.address()),
                 toEmployment(request.employmentDetails()),
                 toIdentityDocument(request.identityDocument()));
+    }
+
+    public static Address toAddress(AddressRequest address) {
+        return new Address(
+                address.addressLine1().trim(),
+                trimToNull(address.addressLine2()),
+                address.city().trim(),
+                address.state().trim(),
+                address.postalCode().trim().toUpperCase(),
+                address.country().trim());
+    }
+
+    public static AddressResponse toResponse(Address address) {
+        return new AddressResponse(
+                address.getAddressLine1(),
+                address.getAddressLine2(),
+                address.getCity(),
+                address.getState(),
+                address.getPostalCode(),
+                address.getCountry());
     }
 
     public static Employment toEmployment(EmploymentDetailsRequest employment) {
@@ -74,7 +97,7 @@ public final class CustomerMapper {
                 customer.getDateOfBirth(),
                 customer.getEmail(),
                 customer.getMobileNumber(),
-                customer.getAddress(),
+                toResponse(customer.getAddress()),
                 employment.getEmploymentType(),
                 employment.getEmployerName(),
                 employment.getDesignation(),

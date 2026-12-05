@@ -18,7 +18,7 @@ public record CustomerResponse(
         LocalDate dateOfBirth,
         String email,
         String mobileNumber,
-        String address,
+        AddressResponse address,
         EmploymentType employmentType,
         String employerName,
         String designation,

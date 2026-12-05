@@ -140,6 +140,16 @@ class CustomerApplicationServiceTest {
         assertThat(response.employerName()).isEqualTo("HCL Technologies");
         assertThat(response.designation()).isEqualTo("Engineer");
         assertThat(response.annualSalary()).isEqualByComparingTo("250000");
+        assertThat(response.address().city()).isEqualTo("London");
+        assertThat(response.address().postalCode()).isEqualTo("NW1 6XE");
+    }
+
+    @Test
+    void addressIsLinkedToCustomer() {
+        Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
+
+        assertThat(customer.getAddress().getCustomer()).isSameAs(customer);
+        assertThat(customer.getAddress().getAddressLine1()).isEqualTo("221B Baker Street");
     }
 
     @Test

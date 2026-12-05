@@ -9,7 +9,14 @@ Content-Type: application/json
     "dateOfBirth": "1990-05-20",
     "email": "john.doe@example.com",
     "mobileNumber": "+919876543210",
-    "address": "221B Baker Street, London"
+    "address": {
+      "addressLine1": "221B Baker Street",
+      "addressLine2": "Marylebone",
+      "city": "London",
+      "state": "Greater London",
+      "postalCode": "NW1 6XE",
+      "country": "United Kingdom"
+    }
   },
   "employmentDetails": {
     "employmentType": "SALARIED",
@@ -36,7 +43,8 @@ Content-Type: application/json
 
 {
   "personalDetails": { "firstName": "", "lastName": "Doe", "dateOfBirth": "2030-01-01",
-                       "email": "bad", "mobileNumber": "12", "address": "x" },
+                       "email": "bad", "mobileNumber": "12",
+                       "address": { "addressLine1": "", "city": "L0ndon", "state": "", "postalCode": "!", "country": "UK" } },
   "employmentDetails": { "employmentType": "SALARIED", "annualSalary": -5, "existingCreditCards": 0 },
   "identityDocument": { "documentType": "PAN", "documentNumber": "12345" }
 }
@@ -47,7 +55,8 @@ Content-Type: application/json
 
 {
   "personalDetails": { "firstName": "Tom", "lastName": "Young", "dateOfBirth": "2012-01-01",
-                       "email": "tom@example.com", "mobileNumber": "+919876543211", "address": "12 Main Road, Chennai" },
+                       "email": "tom@example.com", "mobileNumber": "+919876543211", "address": { "addressLine1": "12 Main Road", "city": "Chennai", "state": "Tamil Nadu",
+                                    "postalCode": "600001", "country": "India" } },
   "employmentDetails": { "employmentType": "STUDENT", "annualSalary": 0, "existingCreditCards": 0 },
   "identityDocument": { "documentType": "NATIONAL_ID", "documentNumber": "123456789012" }
 }

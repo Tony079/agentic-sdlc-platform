@@ -1,6 +1,7 @@
 package com.zbank.customer.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,8 +40,7 @@ public record PersonalDetailsRequest(
         @Pattern(regexp = "^\\+?[0-9]{10,14}$", message = "mobileNumber must be 10 to 14 digits, optionally prefixed with +")
         String mobileNumber,
 
-        @Schema(example = "221B Baker Street, London")
-        @NotBlank(message = "address is required")
-        @Size(min = 10, max = 250, message = "address must be between 10 and 250 characters")
-        String address) {
+        @NotNull(message = "address is required")
+        @Valid
+        AddressRequest address) {
 }

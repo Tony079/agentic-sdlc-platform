@@ -60,7 +60,8 @@ class CreditCardApplicationControllerTest {
     void missingMandatoryFieldsReturn400WithFieldErrors() throws Exception {
         String body = """
                 {"personalDetails": {"firstName": "", "lastName": "Doe", "email": "not-an-email",
-                  "mobileNumber": "12", "address": "short"},
+                  "mobileNumber": "12",
+                  "address": {"addressLine1": "", "city": "London1", "state": "GL", "postalCode": "!", "country": "UK"}},
                  "employmentDetails": {"employmentType": "SALARIED", "annualSalary": -1, "existingCreditCards": 0},
                  "identityDocument": {"documentType": "PASSPORT", "documentNumber": "123"}}
                 """;
@@ -72,10 +73,27 @@ class CreditCardApplicationControllerTest {
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.email")))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.dateOfBirth")))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.mobileNumber")))
+                .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.address.addressLine1")))
+                .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.address.city")))
+                .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.address.postalCode")))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("employmentDetails.annualSalary")))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("identityDocument.documentNumber")));
 
         verify(applicationService, never()).submitApplication(any());
+    }
+
+    @Test
+    void missingAddressIsRejected() throws Exception {
+        PersonalDetailsRequest p = TestData.personal();
+        var request = TestData.requestWith(new PersonalDetailsRequest(p.firstName(), p.lastName(),
+                p.dateOfBirth(), p.email(), p.mobileNumber(), null),
+                TestData.employment(), TestData.passport("A1234567"));
+
+        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("personalDetails.address"))
+                .andExpect(jsonPath("$.errors[0].message").value("address is required"));
     }
 
     @Test

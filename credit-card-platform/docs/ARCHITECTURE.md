@@ -123,7 +123,7 @@ controller -> service -> repository (JPA, customer_db)
 | `dto` | Java records with Bean Validation (`@NotBlank`, `@Email`, `@Past`, `@Pattern`, `@Digits` …) |
 | `validation` | `@ValidDocumentNumber`: the document number format depends on the document type |
 | `service` | `CustomerApplicationService` (apply + read), `ApplicationEligibilityValidator` (business rules as a list of functions) |
-| `domain` | JPA entities `Customer` (with embedded `Employment` and `IdentityDocument`) and `CreditCardApplication` |
+| `domain` | JPA entities `Customer` (with embedded `Employment` and `IdentityDocument`), `Address` (own table) and `CreditCardApplication` |
 | `kafka` | After-commit publisher of `ApplicationSubmittedEvent` |
 | `config` | Topic creation, Clock, OpenAPI |
 | `exception` | Domain exceptions and `GlobalExceptionHandler` (RFC 7807 `ProblemDetail`) |
@@ -132,7 +132,7 @@ controller -> service -> repository (JPA, customer_db)
 
 | Type | Rule | HTTP |
 |------|------|------|
-| Mandatory / format | names (letters), date of birth in the past, email, mobile (10–14 digits), address length, salary ≥ 0 with 2 decimals, cards held 0–25, document number per type (PASSPORT `A1234567`, PAN `ABCDE1234F`, NATIONAL_ID 12 digits, DRIVING_LICENSE `KA0120201234567`) | 400 `VALIDATION_FAILED` |
+| Mandatory / format | names (letters), date of birth in the past, email, mobile (10–14 digits), structured address (line 1, city, state, postal code, country), salary ≥ 0 with 2 decimals, cards held 0–25, document number per type (PASSPORT `A1234567`, PAN `ABCDE1234F`, NATIONAL_ID 12 digits, DRIVING_LICENSE `KA0120201234567`) | 400 `VALIDATION_FAILED` |
 | Business | age 18–75; employer name required for SALARIED / SELF_EMPLOYED / BUSINESS_OWNER | 422 |
 | Business | identity document already registered to a different person | 422 `IDENTITY_MISMATCH` |
 | Business | identity document already has an application | 409 `DUPLICATE_APPLICATION` |
@@ -154,3 +154,42 @@ controller -> service -> repository (JPA, customer_db)
 * `open-in-view=false`, lazy association with an `@EntityGraph` where the customer is needed.
 * Indexes on identity document (unique), email and customer id.
 * Stateless service: scale out behind the gateway; health and readiness probes via Actuator.
+
+### Data model (customer_db)
+
+```mermaid
+erDiagram
+    customers ||--|| addresses : "lives at"
+    customers ||--o{ credit_card_applications : submits
+    customers {
+        uuid id PK
+        varchar first_name
+        varchar last_name
+        date date_of_birth
+        varchar email
+        varchar mobile_number
+        varchar employment_type
+        varchar employer_name
+        varchar designation
+        decimal annual_salary
+        int existing_credit_cards
+        varchar document_type "unique with document_number"
+        varchar document_number
+    }
+    addresses {
+        uuid id PK
+        uuid customer_id FK "unique"
+        varchar address_line1
+        varchar address_line2
+        varchar city
+        varchar state
+        varchar postal_code
+        varchar country
+    }
+    credit_card_applications {
+        uuid id PK
+        uuid customer_id FK
+        varchar status
+        timestamp submitted_at
+    }
+```

@@ -1,10 +1,12 @@
 package com.zbank.customer.domain;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -40,8 +42,8 @@ public class Customer {
     @Column(name = "mobile_number", nullable = false, length = 15)
     private String mobileNumber;
 
-    @Column(nullable = false, length = 250)
-    private String address;
+    @OneToOne(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true, optional = false)
+    private Address address;
 
     @Embedded
     private Employment employment;
@@ -62,7 +64,7 @@ public class Customer {
     }
 
     public Customer(String firstName, String lastName, LocalDate dateOfBirth, String email,
-                    String mobileNumber, String address, Employment employment,
+                    String mobileNumber, Address address, Employment employment,
                     IdentityDocument identityDocument) {
         this.id = UUID.randomUUID();
         this.firstName = firstName;
@@ -70,9 +72,15 @@ public class Customer {
         this.dateOfBirth = dateOfBirth;
         this.email = email;
         this.mobileNumber = mobileNumber;
-        this.address = address;
         this.employment = employment;
         this.identityDocument = identityDocument;
+        assignAddress(address);
+    }
+
+    /** Sets the address and its back-reference so the address row gets this customer's id. */
+    public final void assignAddress(Address address) {
+        this.address = address;
+        address.setCustomer(this);
     }
 
     @PrePersist
@@ -114,7 +122,7 @@ public class Customer {
         return mobileNumber;
     }
 
-    public String getAddress() {
+    public Address getAddress() {
         return address;
     }
 

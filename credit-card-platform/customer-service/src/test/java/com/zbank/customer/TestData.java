@@ -2,6 +2,7 @@ package com.zbank.customer;
 
 import com.zbank.customer.domain.DocumentType;
 import com.zbank.customer.domain.EmploymentType;
+import com.zbank.customer.dto.AddressRequest;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
 import com.zbank.customer.dto.EmploymentDetailsRequest;
 import com.zbank.customer.dto.IdentityDocumentRequest;
@@ -17,7 +18,12 @@ public final class TestData {
 
     public static PersonalDetailsRequest personal() {
         return new PersonalDetailsRequest("John", "Doe", LocalDate.of(1990, 5, 20),
-                "John.Doe@Example.com", "+919876543210", "221B Baker Street, London");
+                "John.Doe@Example.com", "+919876543210", address());
+    }
+
+    public static AddressRequest address() {
+        return new AddressRequest("221B Baker Street", "Marylebone", "London", "Greater London",
+                "nw1 6xe", "United Kingdom");
     }
 
     public static EmploymentDetailsRequest employment() {

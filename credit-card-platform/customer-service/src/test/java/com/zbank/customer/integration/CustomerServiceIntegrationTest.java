@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
@@ -44,6 +45,8 @@ class CustomerServiceIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private EmbeddedKafkaBroker broker;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void applicationIsCapturedAndEventPublished() throws Exception {
@@ -68,12 +71,20 @@ class CustomerServiceIntegrationTest {
                     .andExpect(jsonPath("$.email").value("john.doe@example.com"))
                     .andExpect(jsonPath("$.employmentType").value("SALARIED"))
                     .andExpect(jsonPath("$.annualSalary").value(250000))
+                    .andExpect(jsonPath("$.address.addressLine1").value("221B Baker Street"))
+                    .andExpect(jsonPath("$.address.city").value("London"))
+                    .andExpect(jsonPath("$.address.postalCode").value("NW1 6XE"))
                     .andExpect(jsonPath("$.documentType").value("PASSPORT"))
                     .andExpect(jsonPath("$.maskedDocumentNumber").value("****4567"));
 
             mockMvc.perform(get("/api/v1/applications/{id}", created.applicationId()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.customerId").value(created.customerId().toString()));
+
+            // Address is stored in its own table, linked by customer_id
+            Integer addressRows = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM addresses WHERE customer_id = ?", Integer.class, created.customerId());
+            assertThat(addressRows).isEqualTo(1);
 
             // 3. Event published for the credit rating check, keyed by application id
             ConsumerRecord<String, String> record = KafkaTestUtils.getSingleRecord(consumer, TOPIC, Duration.ofSeconds(10));

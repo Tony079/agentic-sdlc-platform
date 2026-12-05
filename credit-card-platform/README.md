@@ -8,7 +8,8 @@ The overall microservice architecture (including the services that are not imple
 ## What the Customer Service does
 
 1. `POST /api/v1/applications` captures the customer details:
-   * **Basic information**: first name, last name, date of birth, email, mobile number, address
+   * **Basic information**: first name, last name, date of birth, email, mobile number
+   * **Address** (stored in its own `addresses` table): address line 1 and 2, city, state, postal code, country
    * **Employment information**: employment type, employer name, designation, annual salary, number of credit cards already held
    * **Identity document**: document type and document number
 2. Validates the input (mandatory, format and business rules).
@@ -43,7 +44,7 @@ credit-card-platform/
     │   ├── dto/          request/response records + Bean Validation
     │   ├── validation/   custom @ValidDocumentNumber
     │   ├── service/      apply use case + business rules
-    │   ├── domain/       JPA entities (Customer, CreditCardApplication)
+    │   ├── domain/       JPA entities (Customer, Address, CreditCardApplication)
     │   ├── repository/   Spring Data JPA
     │   ├── mapper/       DTO <-> entity <-> event mapping
     │   ├── event/        ApplicationSubmittedEvent
@@ -59,7 +60,7 @@ credit-card-platform/
 
 | Type | Rule | HTTP |
 |------|------|------|
-| Mandatory / format | names (letters only), date of birth in the past, valid email, mobile 10–14 digits, address 10–250 characters, salary ≥ 0 with at most 2 decimals, cards held 0–25 | 400 `VALIDATION_FAILED` |
+| Mandatory / format | names (letters only), date of birth in the past, valid email, mobile 10–14 digits, address line 1 / city / state / postal code / country required (city, state, country letters only; postal code 3–10 characters), salary ≥ 0 with at most 2 decimals, cards held 0–25 | 400 `VALIDATION_FAILED` |
 | Format | document number must match its type: PASSPORT `A1234567`, PAN `ABCDE1234F`, NATIONAL_ID 12 digits, DRIVING_LICENSE `KA0120201234567` | 400 |
 | Business | age 18–75 | 422 `APPLICANT_UNDERAGE` / `APPLICANT_OVERAGE` |
 | Business | employer name required for SALARIED / SELF_EMPLOYED / BUSINESS_OWNER | 422 `EMPLOYER_REQUIRED` |
@@ -98,7 +99,9 @@ Or run everything in containers: `docker compose up -d --build`.
 ```bash
 curl -s -X POST http://localhost:8081/api/v1/applications -H 'Content-Type: application/json' -d '{
   "personalDetails": {"firstName":"John","lastName":"Doe","dateOfBirth":"1990-05-20",
-    "email":"john.doe@example.com","mobileNumber":"+919876543210","address":"221B Baker Street, London"},
+    "email":"john.doe@example.com","mobileNumber":"+919876543210",
+    "address":{"addressLine1":"221B Baker Street","addressLine2":"Marylebone","city":"London",
+      "state":"Greater London","postalCode":"NW1 6XE","country":"United Kingdom"}},
   "employmentDetails": {"employmentType":"SALARIED","employerName":"HCL Technologies",
     "designation":"Senior Engineer","annualSalary":250000,"existingCreditCards":1},
   "identityDocument": {"documentType":"PASSPORT","documentNumber":"A1234567"}}'
