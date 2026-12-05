@@ -132,4 +132,5 @@ cd customer-service && ./mvnw test
 * Kafka message key = applicationId, so all events for one application stay in order on one partition. Idempotent producer (`acks=all`).
 * Functional style: records, `Optional`, streams, business rules as a list of `Function`s, enums with behaviour.
 * Two validation layers: Bean Validation for format (400) and business rules (422/409); errors use RFC 7807 `ProblemDetail`.
-* Security: random UUID ids, identity document number masked in responses (`****4567`), no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.
+* Ids are generated from database sequences (`customer_seq`, `address_seq`, `application_seq`, allocation size 50 so Hibernate can batch inserts).
+* Security: identity document number masked in responses (`****4567`), no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway; because sequence ids are guessable, a customer must only be allowed to read their own data (ownership check against the token).

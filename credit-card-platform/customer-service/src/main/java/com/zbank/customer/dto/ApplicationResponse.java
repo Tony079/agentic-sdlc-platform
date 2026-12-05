@@ -3,11 +3,10 @@ package com.zbank.customer.dto;
 import com.zbank.customer.domain.ApplicationStatus;
 
 import java.time.Instant;
-import java.util.UUID;
 
 public record ApplicationResponse(
-        UUID applicationId,
-        UUID customerId,
+        Long applicationId,
+        Long customerId,
         ApplicationStatus status,
         Instant submittedAt) {
 }

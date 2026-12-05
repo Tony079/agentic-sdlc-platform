@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
 
 /**
  * Customer submission: one request creates the customer (with address, employment and
@@ -49,13 +48,13 @@ public class CustomerController {
     @Operation(summary = "Get customer details by customer id (identity document number masked)")
     @ApiResponse(responseCode = "200", description = "Customer found")
     @ApiResponse(responseCode = "404", description = "Customer not found")
-    public CustomerResponse getCustomer(@PathVariable UUID customerId) {
+    public CustomerResponse getCustomer(@PathVariable Long customerId) {
         return applicationService.getCustomer(customerId);
     }
 
     @GetMapping("/applications/{applicationId}")
     @Operation(summary = "Get a submitted application by id")
-    public ApplicationResponse getApplication(@PathVariable UUID applicationId) {
+    public ApplicationResponse getApplication(@PathVariable Long applicationId) {
         return applicationService.getApplication(applicationId);
     }
 }

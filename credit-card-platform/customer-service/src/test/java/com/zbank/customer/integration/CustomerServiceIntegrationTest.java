@@ -65,6 +65,8 @@ class CustomerServiceIntegrationTest {
                     .andExpect(jsonPath("$.status").value("SUBMITTED"))
                     .andReturn().getResponse().getContentAsString();
             ApplicationResponse created = objectMapper.readValue(body, ApplicationResponse.class);
+            assertThat(created.customerId()).isPositive();
+            assertThat(created.applicationId()).isPositive();
 
             // 2. Customer, address and application stored
             Map<String, Object> customer = jdbcTemplate.queryForMap(
@@ -90,7 +92,7 @@ class CustomerServiceIntegrationTest {
 
             mockMvc.perform(get("/api/v1/customers/applications/{id}", created.applicationId()))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.customerId").value(created.customerId().toString()));
+                    .andExpect(jsonPath("$.customerId").value(created.customerId().intValue()));
 
             // 3. Event published for the credit rating check, keyed by application id
             ConsumerRecord<String, String> record = KafkaTestUtils.getSingleRecord(consumer, TOPIC, Duration.ofSeconds(10));

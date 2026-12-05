@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,15 +46,15 @@ class CustomerControllerTest {
 
     @Test
     void validApplicationReturns201() throws Exception {
-        UUID applicationId = UUID.randomUUID();
+        Long applicationId = 100L;
         when(applicationService.submitApplication(any())).thenReturn(new ApplicationResponse(applicationId,
-                UUID.randomUUID(), ApplicationStatus.SUBMITTED, Instant.now()));
+                1L, ApplicationStatus.SUBMITTED, Instant.now()));
 
         mockMvc.perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.applicationId").value(applicationId.toString()))
+                .andExpect(jsonPath("$.applicationId").value(100))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
     }
 
@@ -134,7 +133,7 @@ class CustomerControllerTest {
 
     @Test
     void duplicateApplicationReturns409() throws Exception {
-        when(applicationService.submitApplication(any())).thenThrow(new DuplicateApplicationException(UUID.randomUUID()));
+        when(applicationService.submitApplication(any())).thenThrow(new DuplicateApplicationException(1L));
 
         mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
@@ -144,7 +143,7 @@ class CustomerControllerTest {
 
     @Test
     void customerDetailsReturned() throws Exception {
-        UUID customerId = UUID.randomUUID();
+        Long customerId = 1L;
         when(applicationService.getCustomer(customerId)).thenReturn(new CustomerResponse(customerId, "John", "Doe",
                 LocalDate.of(1990, 5, 20), "john.doe@example.com", "+919876543210",
                 new AddressResponse("221B Baker Street", null, "London", "Greater London", "NW1 6XE", "United Kingdom"),
@@ -153,7 +152,7 @@ class CustomerControllerTest {
 
         mockMvc.perform(get("/api/v1/customers/{id}", customerId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.customerId").value(customerId.toString()))
+                .andExpect(jsonPath("$.customerId").value(1))
                 .andExpect(jsonPath("$.address.city").value("London"))
                 .andExpect(jsonPath("$.address.addressLine2").doesNotExist())
                 .andExpect(jsonPath("$.maskedDocumentNumber").value("****4567"));
@@ -161,7 +160,7 @@ class CustomerControllerTest {
 
     @Test
     void unknownCustomerReturns404() throws Exception {
-        UUID id = UUID.randomUUID();
+        Long id = 999L;
         when(applicationService.getCustomer(id)).thenThrow(new ResourceNotFoundException("Customer", id));
 
         mockMvc.perform(get("/api/v1/customers/{id}", id))
@@ -171,7 +170,7 @@ class CustomerControllerTest {
 
     @Test
     void unknownApplicationReturns404() throws Exception {
-        UUID id = UUID.randomUUID();
+        Long id = 999L;
         when(applicationService.getApplication(id)).thenThrow(new ResourceNotFoundException("Application", id));
 
         mockMvc.perform(get("/api/v1/customers/applications/{id}", id))
@@ -180,8 +179,8 @@ class CustomerControllerTest {
     }
 
     @Test
-    void invalidUuidReturns400() throws Exception {
-        mockMvc.perform(get("/api/v1/customers/applications/{id}", "not-a-uuid"))
+    void nonNumericIdReturns400() throws Exception {
+        mockMvc.perform(get("/api/v1/customers/applications/{id}", "abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }

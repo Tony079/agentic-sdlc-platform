@@ -14,8 +14,8 @@ import java.util.UUID;
  */
 public record ApplicationSubmittedEvent(
         UUID eventId,
-        UUID applicationId,
-        UUID customerId,
+        Long applicationId,
+        Long customerId,
         String customerName,
         EmploymentType employmentType,
         BigDecimal annualSalary,

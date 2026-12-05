@@ -146,7 +146,7 @@ controller -> service -> repository (JPA, customer_db)
 * **Optimistic locking** (`@Version`) on both entities; unique constraint on (document type, document number).
 
 ### Security
-* Random UUID identifiers (not guessable sequential ids).
+* Primary keys come from database sequences, so they are guessable (1, 2, 3 …). Authorisation must therefore check that the caller owns the customer/application id in the token (prevents IDOR); the Kafka `eventId` stays a UUID because it must be unique across services.
 * The identity document number is always masked in API responses (`****4567`).
 * No stack traces or internal messages in error responses; non-root Docker user.
 * Authentication/authorisation (OAuth2/JWT) is enforced at the API Gateway; the service can become a resource server with `spring-boot-starter-oauth2-resource-server`.
@@ -164,7 +164,7 @@ erDiagram
     customers ||--|| addresses : "lives at"
     customers ||--o{ credit_card_applications : submits
     customers {
-        uuid id PK
+        bigint id PK "customer_seq"
         varchar first_name
         varchar last_name
         date date_of_birth
@@ -179,8 +179,8 @@ erDiagram
         varchar document_number
     }
     addresses {
-        uuid id PK
-        uuid customer_id FK "unique"
+        bigint id PK "address_seq"
+        bigint customer_id FK "unique"
         varchar address_line1
         varchar address_line2
         varchar city
@@ -189,8 +189,8 @@ erDiagram
         varchar country
     }
     credit_card_applications {
-        uuid id PK
-        uuid customer_id FK
+        bigint id PK "application_seq"
+        bigint customer_id FK
         varchar status
         timestamp submitted_at
     }

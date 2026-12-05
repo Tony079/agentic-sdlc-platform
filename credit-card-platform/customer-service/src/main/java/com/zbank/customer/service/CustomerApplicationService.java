@@ -18,7 +18,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
 
 /**
  * Use case: "As a new customer, I should be able to apply for a credit card with the Z Bank".
@@ -66,14 +65,14 @@ public class CustomerApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public ApplicationResponse getApplication(UUID applicationId) {
+    public ApplicationResponse getApplication(Long applicationId) {
         return applicationRepository.findWithCustomerById(applicationId)
                 .map(CustomerMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Application", applicationId));
     }
 
     @Transactional(readOnly = true)
-    public CustomerResponse getCustomer(UUID customerId) {
+    public CustomerResponse getCustomer(Long customerId) {
         return customerRepository.findById(customerId)
                 .map(CustomerMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", customerId));

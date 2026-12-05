@@ -21,9 +21,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,13 +51,14 @@ class CustomerApplicationServiceTest {
     void newCustomerApplicationIsSavedAndEventRaised() {
         when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
                 DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.empty());
-        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> withId(inv.getArgument(0), 1L));
+        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> withId(inv.getArgument(0), 100L));
 
         ApplicationResponse response = service.submitApplication(TestData.validRequest());
 
         assertThat(response.status()).isEqualTo(ApplicationStatus.SUBMITTED);
-        assertThat(response.applicationId()).isNotNull();
+        assertThat(response.applicationId()).isEqualTo(100L);
+        assertThat(response.customerId()).isEqualTo(1L);
 
         ArgumentCaptor<ApplicationSubmittedEvent> event = ArgumentCaptor.forClass(ApplicationSubmittedEvent.class);
         verify(eventPublisher).publishEvent(event.capture());
@@ -72,8 +73,8 @@ class CustomerApplicationServiceTest {
         var request = TestData.requestWith(TestData.personal(), TestData.employment(), TestData.passport(" a1234567 "));
         when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
                 DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.empty());
-        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> withId(inv.getArgument(0), 1L));
+        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> withId(inv.getArgument(0), 100L));
 
         service.submitApplication(request);
 
@@ -125,7 +126,7 @@ class CustomerApplicationServiceTest {
 
     @Test
     void customerDetailsAreReturnedWithMaskedDocument() {
-        Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
+        Customer customer = withId(CustomerMapper.toCustomer(TestData.validRequest()), 1L);
         when(customerRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
 
         var response = service.getCustomer(customer.getId());
@@ -141,7 +142,7 @@ class CustomerApplicationServiceTest {
 
     @Test
     void unknownCustomerIsNotFound() {
-        UUID id = UUID.randomUUID();
+        Long id = 999L;
         when(customerRepository.findById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getCustomer(id)).isInstanceOf(ResourceNotFoundException.class);
@@ -149,7 +150,7 @@ class CustomerApplicationServiceTest {
 
     @Test
     void unknownApplicationIsNotFound() {
-        UUID id = UUID.randomUUID();
+        Long id = 999L;
         when(applicationRepository.findWithCustomerById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getApplication(id)).isInstanceOf(ResourceNotFoundException.class);
@@ -161,5 +162,11 @@ class CustomerApplicationServiceTest {
 
         assertThat(customer.getAddress().getCustomer()).isSameAs(customer);
         assertThat(customer.getAddress().getAddressLine1()).isEqualTo("221B Baker Street");
+    }
+
+    /** Simulates the database assigning the sequence value on save. */
+    private static <T> T withId(T entity, Long id) {
+        ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
     }
 }

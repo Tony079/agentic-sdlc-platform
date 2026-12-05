@@ -7,12 +7,11 @@ import com.zbank.customer.domain.EmploymentType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 /** Captured customer details; the identity document number is always masked. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CustomerResponse(
-        UUID customerId,
+        Long customerId,
         String firstName,
         String lastName,
         LocalDate dateOfBirth,

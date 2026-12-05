@@ -5,16 +5,18 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Entity
 @Table(name = "credit_card_applications",
@@ -22,7 +24,9 @@ import java.util.UUID;
 public class CreditCardApplication {
 
     @Id
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "application_seq")
+    @SequenceGenerator(name = "application_seq", sequenceName = "application_seq", allocationSize = 50)
+    private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
@@ -42,7 +46,6 @@ public class CreditCardApplication {
     }
 
     public CreditCardApplication(Customer customer) {
-        this.id = UUID.randomUUID();
         this.customer = customer;
         this.status = ApplicationStatus.SUBMITTED;
     }
@@ -52,7 +55,7 @@ public class CreditCardApplication {
         this.submittedAt = Instant.now();
     }
 
-    public UUID getId() {
+    public Long getId() {
         return id;
     }
 
