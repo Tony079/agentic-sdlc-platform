@@ -7,9 +7,9 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- runtime stage ----
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN addgroup -S zbank && adduser -S zbank -G zbank
+RUN groupadd --system zbank && useradd --system --gid zbank zbank
 COPY --from=build /app/target/customer-service-*.jar app.jar
 USER zbank
 EXPOSE 8081
