@@ -1,7 +1,6 @@
 package com.zbank.customer.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.zbank.customer.domain.CreditScoreSource;
 import com.zbank.customer.domain.DocumentType;
 import com.zbank.customer.domain.EmploymentType;
 
@@ -10,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Customer profile; the identity document number is always masked. */
+/** Captured customer details; the identity document number is always masked. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CustomerResponse(
         UUID customerId,
@@ -22,12 +21,10 @@ public record CustomerResponse(
         String address,
         EmploymentType employmentType,
         String employerName,
+        String designation,
         BigDecimal annualSalary,
         int existingCreditCards,
         DocumentType documentType,
         String maskedDocumentNumber,
-        Integer creditScore,
-        CreditScoreSource creditScoreSource,
-        Instant creditScoreUpdatedAt,
         Instant createdAt) {
 }

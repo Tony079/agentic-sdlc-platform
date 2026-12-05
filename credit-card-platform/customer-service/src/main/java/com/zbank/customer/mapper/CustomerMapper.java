@@ -61,13 +61,7 @@ public final class CustomerMapper {
                 application.getId(),
                 application.getCustomer().getId(),
                 application.getStatus(),
-                application.getCustomer().getCreditScore().orElse(null),
-                application.getCardType().orElse(null),
-                application.getCreditLimit().orElse(null),
-                application.getMaskedCardNumber().orElse(null),
-                application.getRemarks().orElse(null),
-                application.getSubmittedAt(),
-                application.getUpdatedAt());
+                application.getSubmittedAt());
     }
 
     public static CustomerResponse toResponse(Customer customer) {
@@ -83,13 +77,11 @@ public final class CustomerMapper {
                 customer.getAddress(),
                 employment.getEmploymentType(),
                 employment.getEmployerName(),
+                employment.getDesignation(),
                 employment.getAnnualSalary(),
                 employment.getExistingCreditCards(),
                 document.getDocumentType(),
                 document.getMaskedNumber(),
-                customer.getCreditScore().orElse(null),
-                customer.getCreditScoreSource().orElse(null),
-                customer.getCreditScoreUpdatedAt().orElse(null),
                 customer.getCreatedAt());
     }
 

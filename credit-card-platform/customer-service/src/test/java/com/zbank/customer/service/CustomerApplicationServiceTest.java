@@ -28,8 +28,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -86,32 +84,16 @@ class CustomerApplicationServiceTest {
     }
 
     @Test
-    void existingCustomerWithActiveApplicationIsRejected() {
+    void sameCustomerApplyingAgainIsDuplicate() {
         Customer existing = CustomerMapper.toCustomer(TestData.validRequest());
         when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
                 DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.of(existing));
-        when(applicationRepository.existsByCustomerIdAndStatusIn(eq(existing.getId()), anyCollection()))
-                .thenReturn(true);
 
         assertThatThrownBy(() -> service.submitApplication(TestData.validRequest()))
                 .isInstanceOf(DuplicateApplicationException.class);
+        verify(customerRepository, never()).save(any());
         verify(applicationRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());
-    }
-
-    @Test
-    void existingCustomerWithoutActiveApplicationCanReapply() {
-        Customer existing = CustomerMapper.toCustomer(TestData.validRequest());
-        when(customerRepository.findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
-                DocumentType.PASSPORT, "A1234567")).thenReturn(Optional.of(existing));
-        when(applicationRepository.existsByCustomerIdAndStatusIn(eq(existing.getId()), anyCollection()))
-                .thenReturn(false);
-        when(applicationRepository.save(any(CreditCardApplication.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        ApplicationResponse response = service.submitApplication(TestData.validRequest());
-
-        assertThat(response.customerId()).isEqualTo(existing.getId());
-        verify(customerRepository, never()).save(any());
     }
 
     @Test
@@ -148,10 +130,23 @@ class CustomerApplicationServiceTest {
     }
 
     @Test
-    void customerResponseMasksDocumentNumber() {
+    void customerResponseReturnsCapturedDetailsWithMaskedDocument() {
         Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
         when(customerRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
 
-        assertThat(service.getCustomer(customer.getId()).maskedDocumentNumber()).isEqualTo("****4567");
+        var response = service.getCustomer(customer.getId());
+
+        assertThat(response.maskedDocumentNumber()).isEqualTo("****4567");
+        assertThat(response.employerName()).isEqualTo("HCL Technologies");
+        assertThat(response.designation()).isEqualTo("Engineer");
+        assertThat(response.annualSalary()).isEqualByComparingTo("250000");
+    }
+
+    @Test
+    void applicationsOfUnknownCustomerAreNotFound() {
+        UUID id = UUID.randomUUID();
+        when(customerRepository.existsById(id)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.getCustomerApplications(id)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

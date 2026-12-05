@@ -1,75 +1,99 @@
-# Z Bank — Credit Card Platform (Microservices, Java 17, Spring Boot 3, Kafka)
+# Z Bank — Credit Card Platform: Customer Service
 
-Solution for the **HCL Hackathon use case "Credit Card Application"**.
-The full microservice architecture is in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**; this repository implements the **Customer Service**.
+Solution for the **HCL Hackathon use case "Credit Card Application"**, built with Java 17, Spring Boot 3 and Kafka.
+
+This repository implements **only the Customer Service**: the *"Apply for a new credit card"* user story, where all the customer details are captured.
+The overall microservice architecture (including the services that are not implemented here) is described in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+## What the Customer Service does
+
+1. `POST /api/v1/applications` captures the customer details:
+   * **Basic information**: first name, last name, date of birth, email, mobile number, address
+   * **Employment information**: employment type, employer name, designation, annual salary, number of credit cards already held
+   * **Identity document**: document type and document number
+2. Validates the input (mandatory, format and business rules).
+3. Saves the customer and the application (status `SUBMITTED`).
+4. Publishes a `zbank.customer.application-submitted` event to Kafka. This is the hand-off that lets the Credit Rating Service run the credit check (acceptance criterion: *"On providing valid information, do check for user credit rating"*).
+
+Read endpoints: `GET /api/v1/applications/{id}`, `GET /api/v1/customers/{id}`, `GET /api/v1/customers/{id}/applications`.
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant CS as Customer Service
+    participant DB as customer_db (H2)
+    participant K as Kafka
+    C->>CS: POST /api/v1/applications
+    CS->>CS: validate (400 / 422 / 409)
+    CS->>DB: save customer + application (SUBMITTED)
+    CS-->>C: 201 Created {applicationId, customerId, status}
+    CS->>K: zbank.customer.application-submitted (after commit)
+    Note over K: consumed by Credit Rating Service (not in this repo)
+```
+
+## Project layout
 
 ```
 credit-card-platform/
-├── docs/ARCHITECTURE.md          # architecture, event flow, topics, design decisions
+├── docs/ARCHITECTURE.md          # overall microservice architecture
 ├── docker-compose.yml            # Kafka (KRaft) + Kafka UI + customer-service
-├── scripts/simulate-downstream.sh# plays Credit Rating + Card Service events for the demo
-└── customer-service/             # Spring Boot microservice (implemented)
+└── customer-service/
     ├── src/main/java/com/zbank/customer/
     │   ├── controller/   REST API
     │   ├── dto/          request/response records + Bean Validation
     │   ├── validation/   custom @ValidDocumentNumber
-    │   ├── service/      use cases + business rules
-    │   ├── domain/       JPA entities, state machine
+    │   ├── service/      apply use case + business rules
+    │   ├── domain/       JPA entities (Customer, CreditCardApplication)
     │   ├── repository/   Spring Data JPA
-    │   ├── kafka/        producer (after-commit relay) + consumers
-    │   ├── config/       topics, retry/DLT error handler, OpenAPI
+    │   ├── mapper/       DTO <-> entity <-> event mapping
+    │   ├── event/        ApplicationSubmittedEvent
+    │   ├── kafka/        after-commit Kafka publisher
+    │   ├── config/       topic, Clock, OpenAPI
     │   └── exception/    RFC 7807 error handling
     ├── src/test/...      unit, web-layer and embedded-Kafka integration tests
     ├── requests.http     sample API calls
     └── Dockerfile
 ```
 
-## Architecture at a glance
+## Validations
 
-```mermaid
-flowchart LR
-    U([Customer]) --> GW[API Gateway]
-    GW --> CS[Customer Service ✅]
-    GW --> CA[Card Service]
-    CS -- application-submitted --> K{{Kafka}}
-    K --> CR[Credit Rating Service]
-    CR -- score-updated --> K
-    K --> CA
-    CA -- application-decision --> K
-    K -- score-updated / application-decision --> CS
-```
-
-**Customer Service** responsibilities
-1. `POST /api/v1/applications` — validates basic, employment and identity info, saves the customer and the application, publishes `zbank.customer.application-submitted` → triggers the credit rating check.
-2. Consumes `zbank.credit.score-updated` → **updates the customer credit score**, application → `CREDIT_CHECKED`.
-3. Consumes `zbank.card.application-decision` → application → `APPROVED` (card type, limit, masked card number) / `REJECTED` / `ADDITIONAL_DOCUMENTS_REQUIRED`.
-4. `GET /api/v1/applications/{id}`, `GET /api/v1/customers/{id}`, `GET /api/v1/customers/{id}/applications`.
+| Type | Rule | HTTP |
+|------|------|------|
+| Mandatory / format | names (letters only), date of birth in the past, valid email, mobile 10–14 digits, address 10–250 characters, salary ≥ 0 with at most 2 decimals, cards held 0–25 | 400 `VALIDATION_FAILED` |
+| Format | document number must match its type: PASSPORT `A1234567`, PAN `ABCDE1234F`, NATIONAL_ID 12 digits, DRIVING_LICENSE `KA0120201234567` | 400 |
+| Business | age 18–75 | 422 `APPLICANT_UNDERAGE` / `APPLICANT_OVERAGE` |
+| Business | employer name required for SALARIED / SELF_EMPLOYED / BUSINESS_OWNER | 422 `EMPLOYER_REQUIRED` |
+| Business | identity document already registered to a different person | 422 `IDENTITY_MISMATCH` |
+| Business | identity document already has an application | 409 `DUPLICATE_APPLICATION` |
+| Lookup | unknown application / customer id | 404 `NOT_FOUND` |
 
 ## Run it
 
-Prerequisites: JDK 17+, Docker.
+Prerequisites: JDK 17+, Docker Desktop running.
 
 ```bash
 cd credit-card-platform
 docker compose up -d kafka kafka-ui
 ```
 
+Then run `CustomerServiceApplication` from IntelliJ, or:
+
 ```bash
 cd customer-service && ./mvnw spring-boot:run
 ```
 
-Or everything in containers: `docker compose up -d --build`.
+Or run everything in containers: `docker compose up -d --build`.
 
 | URL | What |
 |-----|------|
 | http://localhost:8081/swagger-ui.html | Swagger UI |
-| http://localhost:8081/h2-console | H2 console (JDBC URL `jdbc:h2:mem:customerdb`, user `sa`) |
+| http://localhost:8081/h2-console | H2 console (JDBC URL `jdbc:h2:mem:customerdb`, user `sa`, no password) |
 | http://localhost:8081/actuator/health | Health |
-| http://localhost:8090 | Kafka UI (topics and messages) |
+| http://localhost:8090 | Kafka UI: see the `zbank.customer.application-submitted` messages |
 
-## Demo script
+## Demo
 
-1. Apply (or use `customer-service/requests.http`):
+1. Submit an application (or use `customer-service/requests.http` / Swagger):
 
 ```bash
 curl -s -X POST http://localhost:8081/api/v1/applications -H 'Content-Type: application/json' -d '{
@@ -80,21 +104,11 @@ curl -s -X POST http://localhost:8081/api/v1/applications -H 'Content-Type: appl
   "identityDocument": {"documentType":"PASSPORT","documentNumber":"A1234567"}}'
 ```
 
-   → `201 Created`, status `SUBMITTED`. Show the event on topic `zbank.customer.application-submitted` in Kafka UI.
+   → `201 Created` with `applicationId`, `customerId`, status `SUBMITTED`.
 
-2. Play the downstream services (score 500 → PLATINUM, 300 → GOLD, 150 → VISA, 50 → additional documents):
-
-```bash
-./scripts/simulate-downstream.sh <applicationId> <customerId> 500
-```
-
-3. Check the result: application `APPROVED`, `PLATINUM`, limit `40000`; customer `creditScore: 500`.
-
-```bash
-curl -s http://localhost:8081/api/v1/applications/<applicationId>
-```
-
-4. Show error handling: invalid fields → 400 with field list, under-18 → 422, apply again with the same passport → 409.
+2. Show the captured details: `GET http://localhost:8081/api/v1/customers/<customerId>` (document number masked as `****4567`).
+3. Show the event in Kafka UI on topic `zbank.customer.application-submitted`.
+4. Show error handling: invalid fields → 400 with a field list; under 18 → 422; same passport again → 409.
 
 ## Tests
 
@@ -102,12 +116,12 @@ curl -s http://localhost:8081/api/v1/applications/<applicationId>
 cd customer-service && ./mvnw test
 ```
 
-56 tests: domain rules, validators, service (Mockito), web layer (`@WebMvcTest`) and an end-to-end test with **embedded Kafka** (apply → event published → score consumed → decision consumed). JaCoCo report: `target/site/jacoco/index.html`.
+36 tests: document format rules, validators, service (Mockito), web layer (`@WebMvcTest`) and an end-to-end test with **embedded Kafka** (apply → details stored → event published). JaCoCo coverage report: `target/site/jacoco/index.html`.
 
-## Key design points to talk about
-* Database per service, event-driven choreography, Kafka key = applicationId for ordering.
-* Publish to Kafka **after DB commit**; outbox pattern as the next step.
-* Idempotent consumers via an explicit **state machine**; retry with back-off + **dead-letter topics**.
+## Design points
+* Database per service; the Customer Service owns customer data and shares it only through a Kafka event.
+* The event is sent to Kafka **after the database commit**, so other services never see a rolled-back application. Next step for guaranteed delivery: transactional outbox.
+* Kafka message key = applicationId, so all events for one application stay in order on one partition. Idempotent producer (`acks=all`).
 * Functional style: records, `Optional`, streams, business rules as a list of `Function`s, enums with behaviour.
-* Validation in two layers: Bean Validation (format, 400) and business rules (422/409); RFC 7807 errors.
-* Security: UUID ids, masked PII, no stack traces, non-root container; JWT at the gateway.
+* Two validation layers: Bean Validation for format (400) and business rules (422/409); errors use RFC 7807 `ProblemDetail`.
+* Security: random UUID ids, identity document masked in responses, no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.

@@ -1,6 +1,5 @@
 package com.zbank.customer.service;
 
-import com.zbank.customer.domain.ApplicationStatus;
 import com.zbank.customer.domain.CreditCardApplication;
 import com.zbank.customer.domain.Customer;
 import com.zbank.customer.dto.ApplicationResponse;
@@ -24,8 +23,9 @@ import java.util.UUID;
 
 /**
  * Use case: "As a new customer, I should be able to apply for a credit card with the Z Bank".
- * On valid information the application is stored and an event is raised that triggers the
- * customer credit rating check.
+ * Captures basic, employment and identity details. On valid information the customer and the
+ * application are stored and an application-submitted event is published so that the
+ * credit rating check can start (in the Credit Rating Service).
  */
 @Service
 public class CustomerApplicationService {
@@ -51,13 +51,13 @@ public class CustomerApplicationService {
     public ApplicationResponse submitApplication(CreditCardApplicationRequest request) {
         eligibilityValidator.validate(request);
 
-        Customer customer = customerRepository
+        customerRepository
                 .findByIdentityDocumentDocumentTypeAndIdentityDocumentDocumentNumber(
                         request.identityDocument().documentType(),
                         CustomerMapper.normaliseDocumentNumber(request.identityDocument().documentNumber()))
-                .map(existing -> prepareExistingCustomer(existing, request))
-                .orElseGet(() -> customerRepository.save(CustomerMapper.toCustomer(request)));
+                .ifPresent(existing -> rejectExistingDocument(existing, request.personalDetails()));
 
+        Customer customer = customerRepository.save(CustomerMapper.toCustomer(request));
         CreditCardApplication application = applicationRepository.save(new CreditCardApplication(customer));
         log.info("Credit card application {} submitted for customer {}", application.getId(), customer.getId());
 
@@ -91,11 +91,10 @@ public class CustomerApplicationService {
     }
 
     /**
-     * A returning customer (same identity document) may re-apply only when no application is
-     * active, and only if the personal details match the document owner on record.
+     * The identity document identifies the customer. If it is already on record, the same person
+     * applying again is a duplicate (409); a different person using that document is rejected (422).
      */
-    private Customer prepareExistingCustomer(Customer existing, CreditCardApplicationRequest request) {
-        PersonalDetailsRequest personal = request.personalDetails();
+    private static void rejectExistingDocument(Customer existing, PersonalDetailsRequest personal) {
         boolean sameOwner = existing.getFirstName().equalsIgnoreCase(personal.firstName().trim())
                 && existing.getLastName().equalsIgnoreCase(personal.lastName().trim())
                 && existing.getDateOfBirth().equals(personal.dateOfBirth());
@@ -103,14 +102,6 @@ public class CustomerApplicationService {
             throw new BusinessValidationException("IDENTITY_MISMATCH",
                     "Personal details do not match the records held for this identity document");
         }
-        if (applicationRepository.existsByCustomerIdAndStatusIn(existing.getId(), ApplicationStatus.activeStatuses())) {
-            throw new DuplicateApplicationException(existing.getId());
-        }
-        existing.refreshProfile(
-                CustomerMapper.normaliseEmail(personal.email()),
-                personal.mobileNumber().trim(),
-                personal.address().trim(),
-                CustomerMapper.toEmployment(request.employmentDetails()));
-        return existing;
+        throw new DuplicateApplicationException(existing.getId());
     }
 }

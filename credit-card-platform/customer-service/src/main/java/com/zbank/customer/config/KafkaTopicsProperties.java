@@ -8,8 +8,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "zbank.kafka.topics")
 public record KafkaTopicsProperties(
         @NotBlank String applicationSubmitted,
-        @NotBlank String creditScoreUpdated,
-        @NotBlank String cardDecision,
         int partitions,
         short replicas) {
 }

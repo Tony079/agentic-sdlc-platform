@@ -3,8 +3,6 @@ package com.zbank.customer.domain;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
@@ -15,7 +13,6 @@ import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Optional;
 import java.util.UUID;
 
 @Entity
@@ -52,16 +49,6 @@ public class Customer {
     @Embedded
     private IdentityDocument identityDocument;
 
-    @Column(name = "credit_score")
-    private Integer creditScore;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "credit_score_source", length = 20)
-    private CreditScoreSource creditScoreSource;
-
-    @Column(name = "credit_score_updated_at")
-    private Instant creditScoreUpdatedAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -86,20 +73,6 @@ public class Customer {
         this.address = address;
         this.employment = employment;
         this.identityDocument = identityDocument;
-    }
-
-    /** Refreshes contact and employment details when an existing customer re-applies. */
-    public void refreshProfile(String email, String mobileNumber, String address, Employment employment) {
-        this.email = email;
-        this.mobileNumber = mobileNumber;
-        this.address = address;
-        this.employment = employment;
-    }
-
-    public void updateCreditScore(int score, CreditScoreSource source, Instant at) {
-        this.creditScore = score;
-        this.creditScoreSource = source;
-        this.creditScoreUpdatedAt = at;
     }
 
     @PrePersist
@@ -151,18 +124,6 @@ public class Customer {
 
     public IdentityDocument getIdentityDocument() {
         return identityDocument;
-    }
-
-    public Optional<Integer> getCreditScore() {
-        return Optional.ofNullable(creditScore);
-    }
-
-    public Optional<CreditScoreSource> getCreditScoreSource() {
-        return Optional.ofNullable(creditScoreSource);
-    }
-
-    public Optional<Instant> getCreditScoreUpdatedAt() {
-        return Optional.ofNullable(creditScoreUpdatedAt);
     }
 
     public Instant getCreatedAt() {

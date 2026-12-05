@@ -30,20 +30,11 @@ spring:
       properties:
         enable.idempotence: true
         max.block.ms: 5000
-    consumer:
-      group-id: customer-service
-      auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      properties:
-        isolation.level: read_committed
 
 zbank:
   kafka:
     topics:
       application-submitted: zbank.customer.application-submitted
-      credit-score-updated: zbank.credit.score-updated
-      card-decision: zbank.card.application-decision
       partitions: 3
       replicas: 1
 

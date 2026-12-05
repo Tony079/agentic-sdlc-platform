@@ -46,16 +46,14 @@ class CreditCardApplicationControllerTest {
     void validApplicationReturns201WithLocation() throws Exception {
         UUID applicationId = UUID.randomUUID();
         when(applicationService.submitApplication(any())).thenReturn(new ApplicationResponse(applicationId,
-                UUID.randomUUID(), ApplicationStatus.SUBMITTED, null, null, null, null, null,
-                Instant.now(), Instant.now()));
+                UUID.randomUUID(), ApplicationStatus.SUBMITTED, Instant.now()));
 
         mockMvc.perform(post("/api/v1/applications")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/v1/applications/" + applicationId)))
-                .andExpect(jsonPath("$.status").value("SUBMITTED"))
-                .andExpect(jsonPath("$.creditScore").doesNotExist());
+                .andExpect(jsonPath("$.status").value("SUBMITTED"));
     }
 
     @Test
