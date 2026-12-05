@@ -4,7 +4,6 @@ import com.zbank.customer.domain.CreditCardApplication;
 import com.zbank.customer.domain.Customer;
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
-import com.zbank.customer.dto.CustomerResponse;
 import com.zbank.customer.dto.PersonalDetailsRequest;
 import com.zbank.customer.exception.BusinessValidationException;
 import com.zbank.customer.exception.DuplicateApplicationException;
@@ -18,7 +17,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -71,23 +69,6 @@ public class CustomerApplicationService {
         return applicationRepository.findWithCustomerById(applicationId)
                 .map(CustomerMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Application", applicationId));
-    }
-
-    @Transactional(readOnly = true)
-    public CustomerResponse getCustomer(UUID customerId) {
-        return customerRepository.findById(customerId)
-                .map(CustomerMapper::toResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer", customerId));
-    }
-
-    @Transactional(readOnly = true)
-    public List<ApplicationResponse> getCustomerApplications(UUID customerId) {
-        if (!customerRepository.existsById(customerId)) {
-            throw new ResourceNotFoundException("Customer", customerId);
-        }
-        return applicationRepository.findByCustomerIdOrderBySubmittedAtDesc(customerId).stream()
-                .map(CustomerMapper::toResponse)
-                .toList();
     }
 
     /**

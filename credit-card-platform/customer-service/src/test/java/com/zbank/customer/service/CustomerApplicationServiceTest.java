@@ -81,6 +81,8 @@ class CustomerApplicationServiceTest {
         verify(customerRepository).save(customer.capture());
         assertThat(customer.getValue().getIdentityDocument().getDocumentNumber()).isEqualTo("A1234567");
         assertThat(customer.getValue().getEmail()).isEqualTo("john.doe@example.com");
+        assertThat(customer.getValue().getAddress().getPostalCode()).isEqualTo("NW1 6XE");
+        assertThat(customer.getValue().getEmployment().getEmployerName()).isEqualTo("HCL Technologies");
     }
 
     @Test
@@ -130,33 +132,10 @@ class CustomerApplicationServiceTest {
     }
 
     @Test
-    void customerResponseReturnsCapturedDetailsWithMaskedDocument() {
-        Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
-        when(customerRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
-
-        var response = service.getCustomer(customer.getId());
-
-        assertThat(response.maskedDocumentNumber()).isEqualTo("****4567");
-        assertThat(response.employerName()).isEqualTo("HCL Technologies");
-        assertThat(response.designation()).isEqualTo("Engineer");
-        assertThat(response.annualSalary()).isEqualByComparingTo("250000");
-        assertThat(response.address().city()).isEqualTo("London");
-        assertThat(response.address().postalCode()).isEqualTo("NW1 6XE");
-    }
-
-    @Test
     void addressIsLinkedToCustomer() {
         Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
 
         assertThat(customer.getAddress().getCustomer()).isSameAs(customer);
         assertThat(customer.getAddress().getAddressLine1()).isEqualTo("221B Baker Street");
-    }
-
-    @Test
-    void applicationsOfUnknownCustomerAreNotFound() {
-        UUID id = UUID.randomUUID();
-        when(customerRepository.existsById(id)).thenReturn(false);
-
-        assertThatThrownBy(() -> service.getCustomerApplications(id)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

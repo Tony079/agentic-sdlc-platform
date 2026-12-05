@@ -30,8 +30,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(CreditCardApplicationController.class)
-class CreditCardApplicationControllerTest {
+@WebMvcTest(CustomerController.class)
+class CustomerControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -46,7 +46,7 @@ class CreditCardApplicationControllerTest {
         when(applicationService.submitApplication(any())).thenReturn(new ApplicationResponse(applicationId,
                 UUID.randomUUID(), ApplicationStatus.SUBMITTED, Instant.now()));
 
-        mockMvc.perform(post("/api/v1/applications")
+        mockMvc.perform(post("/api/v1/customers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isCreated())
@@ -64,7 +64,7 @@ class CreditCardApplicationControllerTest {
                  "identityDocument": {"documentType": "PASSPORT", "documentNumber": "123"}}
                 """;
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("personalDetails.firstName")))
@@ -87,7 +87,7 @@ class CreditCardApplicationControllerTest {
                 p.dateOfBirth(), p.email(), p.mobileNumber(), null),
                 TestData.employment(), TestData.passport("A1234567"));
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("personalDetails.address"))
@@ -101,7 +101,7 @@ class CreditCardApplicationControllerTest {
                 LocalDate.now().plusDays(1), p.email(), p.mobileNumber(), p.address()),
                 TestData.employment(), TestData.passport("A1234567"));
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("personalDetails.dateOfBirth"));
@@ -111,7 +111,7 @@ class CreditCardApplicationControllerTest {
     void unknownEnumValueReturns400() throws Exception {
         String body = objectMapper.writeValueAsString(TestData.validRequest()).replace("PASSPORT", "LIBRARY_CARD");
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
@@ -121,7 +121,7 @@ class CreditCardApplicationControllerTest {
         when(applicationService.submitApplication(any()))
                 .thenThrow(new BusinessValidationException("APPLICANT_UNDERAGE", "Applicant must be at least 18 years old"));
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("APPLICANT_UNDERAGE"));
@@ -131,7 +131,7 @@ class CreditCardApplicationControllerTest {
     void duplicateApplicationReturns409() throws Exception {
         when(applicationService.submitApplication(any())).thenThrow(new DuplicateApplicationException(UUID.randomUUID()));
 
-        mockMvc.perform(post("/api/v1/applications").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/customers").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_APPLICATION"));
@@ -142,14 +142,14 @@ class CreditCardApplicationControllerTest {
         UUID id = UUID.randomUUID();
         when(applicationService.getApplication(id)).thenThrow(new ResourceNotFoundException("Application", id));
 
-        mockMvc.perform(get("/api/v1/applications/{id}", id))
+        mockMvc.perform(get("/api/v1/customers/applications/{id}", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     @Test
     void invalidUuidReturns400() throws Exception {
-        mockMvc.perform(get("/api/v1/applications/{id}", "not-a-uuid"))
+        mockMvc.perform(get("/api/v1/customers/applications/{id}", "not-a-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }

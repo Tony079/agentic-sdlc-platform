@@ -30,11 +30,4 @@ public class IdentityDocument {
     public String getDocumentNumber() {
         return documentNumber;
     }
-
-    /** Only the last 4 characters are ever exposed outside the service. */
-    public String getMaskedNumber() {
-        int visible = Math.min(4, documentNumber.length());
-        return "*".repeat(documentNumber.length() - visible)
-                + documentNumber.substring(documentNumber.length() - visible);
-    }
 }

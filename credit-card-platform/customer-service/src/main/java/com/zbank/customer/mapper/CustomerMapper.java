@@ -6,10 +6,8 @@ import com.zbank.customer.domain.Customer;
 import com.zbank.customer.domain.Employment;
 import com.zbank.customer.domain.IdentityDocument;
 import com.zbank.customer.dto.AddressRequest;
-import com.zbank.customer.dto.AddressResponse;
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
-import com.zbank.customer.dto.CustomerResponse;
 import com.zbank.customer.dto.EmploymentDetailsRequest;
 import com.zbank.customer.dto.IdentityDocumentRequest;
 import com.zbank.customer.dto.PersonalDetailsRequest;
@@ -48,16 +46,6 @@ public final class CustomerMapper {
                 address.country().trim());
     }
 
-    public static AddressResponse toResponse(Address address) {
-        return new AddressResponse(
-                address.getAddressLine1(),
-                address.getAddressLine2(),
-                address.getCity(),
-                address.getState(),
-                address.getPostalCode(),
-                address.getCountry());
-    }
-
     public static Employment toEmployment(EmploymentDetailsRequest employment) {
         return new Employment(
                 employment.employmentType(),
@@ -85,27 +73,6 @@ public final class CustomerMapper {
                 application.getCustomer().getId(),
                 application.getStatus(),
                 application.getSubmittedAt());
-    }
-
-    public static CustomerResponse toResponse(Customer customer) {
-        Employment employment = customer.getEmployment();
-        IdentityDocument document = customer.getIdentityDocument();
-        return new CustomerResponse(
-                customer.getId(),
-                customer.getFirstName(),
-                customer.getLastName(),
-                customer.getDateOfBirth(),
-                customer.getEmail(),
-                customer.getMobileNumber(),
-                toResponse(customer.getAddress()),
-                employment.getEmploymentType(),
-                employment.getEmployerName(),
-                employment.getDesignation(),
-                employment.getAnnualSalary(),
-                employment.getExistingCreditCards(),
-                document.getDocumentType(),
-                document.getMaskedNumber(),
-                customer.getCreatedAt());
     }
 
     public static ApplicationSubmittedEvent toSubmittedEvent(CreditCardApplication application) {

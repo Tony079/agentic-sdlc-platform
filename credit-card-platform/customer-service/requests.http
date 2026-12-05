@@ -1,5 +1,5 @@
-### 1. Apply for a credit card (IntelliJ HTTP client / VS Code REST Client)
-POST http://localhost:8081/api/v1/applications
+### 1. Submit customer details (creates customer + application) (IntelliJ HTTP client / VS Code REST Client)
+POST http://localhost:8081/api/v1/customers
 Content-Type: application/json
 
 {
@@ -31,14 +31,11 @@ Content-Type: application/json
   }
 }
 
-### 2. Track the application (replace the id)
-GET http://localhost:8081/api/v1/applications/{{applicationId}}
+### 2. Get the application (replace the id)
+GET http://localhost:8081/api/v1/customers/applications/{{applicationId}}
 
-### 3. Customer profile with credit score (replace the id)
-GET http://localhost:8081/api/v1/customers/{{customerId}}
-
-### 4. Validation failure example -> 400
-POST http://localhost:8081/api/v1/applications
+### 3. Validation failure example -> 400
+POST http://localhost:8081/api/v1/customers
 Content-Type: application/json
 
 {
@@ -49,8 +46,8 @@ Content-Type: application/json
   "identityDocument": { "documentType": "PAN", "documentNumber": "12345" }
 }
 
-### 5. Business rule failure example (under 18) -> 422
-POST http://localhost:8081/api/v1/applications
+### 4. Business rule failure example (under 18) -> 422
+POST http://localhost:8081/api/v1/customers
 Content-Type: application/json
 
 {

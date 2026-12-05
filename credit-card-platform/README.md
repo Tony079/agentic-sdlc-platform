@@ -7,7 +7,7 @@ The overall microservice architecture (including the services that are not imple
 
 ## What the Customer Service does
 
-1. `POST /api/v1/applications` captures the customer details:
+1. `POST /api/v1/customers` captures the customer details and creates **both the customer and the credit card application** in one transaction:
    * **Basic information**: first name, last name, date of birth, email, mobile number
    * **Address** (stored in its own `addresses` table): address line 1 and 2, city, state, postal code, country
    * **Employment information**: employment type, employer name, designation, annual salary, number of credit cards already held
@@ -16,7 +16,9 @@ The overall microservice architecture (including the services that are not imple
 3. Saves the customer and the application (status `SUBMITTED`).
 4. Publishes a `zbank.customer.application-submitted` event to Kafka. This is the hand-off that lets the Credit Rating Service run the credit check (acceptance criterion: *"On providing valid information, do check for user credit rating"*).
 
-Read endpoints: `GET /api/v1/applications/{id}`, `GET /api/v1/customers/{id}`, `GET /api/v1/customers/{id}/applications`.
+Read endpoint: `GET /api/v1/customers/applications/{applicationId}`.
+
+Both endpoints are in a single controller, `CustomerController`.
 
 ```mermaid
 sequenceDiagram
@@ -24,7 +26,7 @@ sequenceDiagram
     participant CS as Customer Service
     participant DB as customer_db (H2)
     participant K as Kafka
-    C->>CS: POST /api/v1/applications
+    C->>CS: POST /api/v1/customers
     CS->>CS: validate (400 / 422 / 409)
     CS->>DB: save customer + application (SUBMITTED)
     CS-->>C: 201 Created {applicationId, customerId, status}
@@ -40,7 +42,7 @@ credit-card-platform/
 ├── docker-compose.yml            # Kafka (KRaft) + Kafka UI + customer-service
 └── customer-service/
     ├── src/main/java/com/zbank/customer/
-    │   ├── controller/   REST API
+    │   ├── controller/   CustomerController (REST API)
     │   ├── dto/          request/response records + Bean Validation
     │   ├── validation/   custom @ValidDocumentNumber
     │   ├── service/      apply use case + business rules
@@ -97,7 +99,7 @@ Or run everything in containers: `docker compose up -d --build`.
 1. Submit an application (or use `customer-service/requests.http` / Swagger):
 
 ```bash
-curl -s -X POST http://localhost:8081/api/v1/applications -H 'Content-Type: application/json' -d '{
+curl -s -X POST http://localhost:8081/api/v1/customers -H 'Content-Type: application/json' -d '{
   "personalDetails": {"firstName":"John","lastName":"Doe","dateOfBirth":"1990-05-20",
     "email":"john.doe@example.com","mobileNumber":"+919876543210",
     "address":{"addressLine1":"221B Baker Street","addressLine2":"Marylebone","city":"London",
@@ -109,7 +111,7 @@ curl -s -X POST http://localhost:8081/api/v1/applications -H 'Content-Type: appl
 
    → `201 Created` with `applicationId`, `customerId`, status `SUBMITTED`.
 
-2. Show the captured details: `GET http://localhost:8081/api/v1/customers/<customerId>` (document number masked as `****4567`).
+2. Get the application: `GET http://localhost:8081/api/v1/customers/applications/<applicationId>`. To show the stored customer and address rows, use the H2 console: `SELECT * FROM customers; SELECT * FROM addresses;`.
 3. Show the event in Kafka UI on topic `zbank.customer.application-submitted`.
 4. Show error handling: invalid fields → 400 with a field list; under 18 → 422; same passport again → 409.
 
@@ -127,4 +129,4 @@ cd customer-service && ./mvnw test
 * Kafka message key = applicationId, so all events for one application stay in order on one partition. Idempotent producer (`acks=all`).
 * Functional style: records, `Optional`, streams, business rules as a list of `Function`s, enums with behaviour.
 * Two validation layers: Bean Validation for format (400) and business rules (422/409); errors use RFC 7807 `ProblemDetail`.
-* Security: random UUID ids, identity document masked in responses, no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.
+* Security: random UUID ids, identity document never returned in responses, no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.

@@ -17,7 +17,7 @@ The Customer Service only **captures** the application. It publishes one event a
 flowchart LR
     Client([Customer / Web / Mobile]) --> GW[API Gateway<br/>JWT auth, rate limiting, routing]
 
-    GW -->|POST /applications| CS[Customer Service<br/>:8081]
+    GW -->|POST /customers| CS[Customer Service<br/>:8081]
     GW -->|PUT /cards/pin| CARD[Card Service<br/>:8083]
 
     CS --- CSDB[(customer_db)]
@@ -56,7 +56,7 @@ sequenceDiagram
     participant CR as Credit Rating Service
     participant CA as Card Service
 
-    C->>CS: POST /api/v1/applications
+    C->>CS: POST /api/v1/customers
     CS->>CS: format + business validation, save (SUBMITTED)
     CS-->>C: 201 Created {applicationId, status: SUBMITTED}
     CS->>K: application-submitted (after DB commit)
@@ -87,9 +87,10 @@ Every event carries an `eventId` and `occurredAt`. Payloads are plain JSON (no J
 ## 4. Service responsibilities
 
 ### 4.1 Customer Service (implemented: `customer-service/`)
-* `POST /api/v1/applications`: captures basic, employment and identity details, validates them, stores the customer and the application (`SUBMITTED`).
+* `POST /api/v1/customers`: captures basic, address, employment and identity details, validates them, and creates the customer and the application (`SUBMITTED`) together.
 * Publishes `application-submitted`, which starts the credit rating check.
-* `GET /api/v1/applications/{id}`, `GET /api/v1/customers/{id}`, `GET /api/v1/customers/{id}/applications`: read the captured data (document number masked).
+* `GET /api/v1/customers/applications/{applicationId}`: returns the submitted application.
+* Both endpoints are in one controller, `CustomerController`.
 
 ### 4.2 Credit Rating Service (design)
 * Consumes `application-submitted`.
@@ -145,7 +146,7 @@ controller -> service -> repository (JPA, customer_db)
 
 ### Security
 * Random UUID identifiers (not guessable sequential ids).
-* Identity document number always masked in API responses (`****4567`).
+* The identity document number is never returned by the API.
 * No stack traces or internal messages in error responses; non-root Docker user.
 * Authentication/authorisation (OAuth2/JWT) is enforced at the API Gateway; the service can become a resource server with `spring-boot-starter-oauth2-resource-server`.
 * Production: TLS + SASL on Kafka, encrypt PII columns, secrets from Vault / Kubernetes secrets.
