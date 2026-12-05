@@ -45,6 +45,8 @@ services:
       - "8081:8081"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Local demo only: lets the browser on the host open the H2 console inside the container
+      SPRING_H2_CONSOLE_SETTINGS_WEB_ALLOW_OTHERS: "true"
     depends_on:
       kafka:
         condition: service_healthy
