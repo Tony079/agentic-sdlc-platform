@@ -89,8 +89,9 @@ Every event carries an `eventId` and `occurredAt`. Payloads are plain JSON (no J
 ### 4.1 Customer Service (implemented: `customer-service/`)
 * `POST /api/v1/customers`: captures basic, address, employment and identity details, validates them, and creates the customer and the application (`SUBMITTED`) together.
 * Publishes `application-submitted`, which starts the credit rating check.
+* `GET /api/v1/customers/{customerId}`: returns all captured customer details (document number masked).
 * `GET /api/v1/customers/applications/{applicationId}`: returns the submitted application.
-* Both endpoints are in one controller, `CustomerController`.
+* All endpoints are in one controller, `CustomerController`.
 
 ### 4.2 Credit Rating Service (design)
 * Consumes `application-submitted`.
@@ -146,7 +147,7 @@ controller -> service -> repository (JPA, customer_db)
 
 ### Security
 * Random UUID identifiers (not guessable sequential ids).
-* The identity document number is never returned by the API.
+* The identity document number is always masked in API responses (`****4567`).
 * No stack traces or internal messages in error responses; non-root Docker user.
 * Authentication/authorisation (OAuth2/JWT) is enforced at the API Gateway; the service can become a resource server with `spring-boot-starter-oauth2-resource-server`.
 * Production: TLS + SASL on Kafka, encrypt PII columns, secrets from Vault / Kubernetes secrets.

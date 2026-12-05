@@ -124,6 +124,30 @@ class CustomerApplicationServiceTest {
     }
 
     @Test
+    void customerDetailsAreReturnedWithMaskedDocument() {
+        Customer customer = CustomerMapper.toCustomer(TestData.validRequest());
+        when(customerRepository.findById(customer.getId())).thenReturn(Optional.of(customer));
+
+        var response = service.getCustomer(customer.getId());
+
+        assertThat(response.customerId()).isEqualTo(customer.getId());
+        assertThat(response.firstName()).isEqualTo("John");
+        assertThat(response.address().city()).isEqualTo("London");
+        assertThat(response.address().postalCode()).isEqualTo("NW1 6XE");
+        assertThat(response.employerName()).isEqualTo("HCL Technologies");
+        assertThat(response.annualSalary()).isEqualByComparingTo("250000");
+        assertThat(response.maskedDocumentNumber()).isEqualTo("****4567");
+    }
+
+    @Test
+    void unknownCustomerIsNotFound() {
+        UUID id = UUID.randomUUID();
+        when(customerRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getCustomer(id)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void unknownApplicationIsNotFound() {
         UUID id = UUID.randomUUID();
         when(applicationRepository.findWithCustomerById(id)).thenReturn(Optional.empty());

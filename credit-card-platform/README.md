@@ -16,9 +16,11 @@ The overall microservice architecture (including the services that are not imple
 3. Saves the customer and the application (status `SUBMITTED`).
 4. Publishes a `zbank.customer.application-submitted` event to Kafka. This is the hand-off that lets the Credit Rating Service run the credit check (acceptance criterion: *"On providing valid information, do check for user credit rating"*).
 
-Read endpoint: `GET /api/v1/customers/applications/{applicationId}`.
+Read endpoints:
+* `GET /api/v1/customers/{customerId}`: all captured customer details (personal, address, employment, identity with the document number masked)
+* `GET /api/v1/customers/applications/{applicationId}`: the submitted application
 
-Both endpoints are in a single controller, `CustomerController`.
+All endpoints are in a single controller, `CustomerController`.
 
 ```mermaid
 sequenceDiagram
@@ -111,9 +113,10 @@ curl -s -X POST http://localhost:8081/api/v1/customers -H 'Content-Type: applica
 
    → `201 Created` with `applicationId`, `customerId`, status `SUBMITTED`.
 
-2. Get the application: `GET http://localhost:8081/api/v1/customers/applications/<applicationId>`. To show the stored customer and address rows, use the H2 console: `SELECT * FROM customers; SELECT * FROM addresses;`.
-3. Show the event in Kafka UI on topic `zbank.customer.application-submitted`.
-4. Show error handling: invalid fields → 400 with a field list; under 18 → 422; same passport again → 409.
+2. Get the customer details: `GET http://localhost:8081/api/v1/customers/<customerId>` (document number masked as `****4567`).
+3. Get the application: `GET http://localhost:8081/api/v1/customers/applications/<applicationId>`. The stored rows are also visible in the H2 console: `SELECT * FROM customers; SELECT * FROM addresses;`.
+4. Show the event in Kafka UI on topic `zbank.customer.application-submitted`.
+5. Show error handling: invalid fields → 400 with a field list; under 18 → 422; same passport again → 409.
 
 ## Tests
 
@@ -129,4 +132,4 @@ cd customer-service && ./mvnw test
 * Kafka message key = applicationId, so all events for one application stay in order on one partition. Idempotent producer (`acks=all`).
 * Functional style: records, `Optional`, streams, business rules as a list of `Function`s, enums with behaviour.
 * Two validation layers: Bean Validation for format (400) and business rules (422/409); errors use RFC 7807 `ProblemDetail`.
-* Security: random UUID ids, identity document never returned in responses, no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.
+* Security: random UUID ids, identity document number masked in responses (`****4567`), no stack traces in errors, non-root container. Authentication (JWT) is done at the API gateway.

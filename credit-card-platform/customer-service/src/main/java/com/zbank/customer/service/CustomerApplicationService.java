@@ -4,6 +4,7 @@ import com.zbank.customer.domain.CreditCardApplication;
 import com.zbank.customer.domain.Customer;
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
+import com.zbank.customer.dto.CustomerResponse;
 import com.zbank.customer.dto.PersonalDetailsRequest;
 import com.zbank.customer.exception.BusinessValidationException;
 import com.zbank.customer.exception.DuplicateApplicationException;
@@ -69,6 +70,13 @@ public class CustomerApplicationService {
         return applicationRepository.findWithCustomerById(applicationId)
                 .map(CustomerMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Application", applicationId));
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse getCustomer(UUID customerId) {
+        return customerRepository.findById(customerId)
+                .map(CustomerMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", customerId));
     }
 
     /**

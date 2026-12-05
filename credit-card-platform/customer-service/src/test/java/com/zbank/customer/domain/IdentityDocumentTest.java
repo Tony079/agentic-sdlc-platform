@@ -1,11 +1,17 @@
 package com.zbank.customer.domain;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class IdentityDocumentTest {
+
+    @Test
+    void masksAllButLastFourCharacters() {
+        assertThat(new IdentityDocument(DocumentType.PASSPORT, "A1234567").getMaskedNumber()).isEqualTo("****4567");
+    }
 
     @ParameterizedTest(name = "{0} {1} valid={2}")
     @CsvSource({

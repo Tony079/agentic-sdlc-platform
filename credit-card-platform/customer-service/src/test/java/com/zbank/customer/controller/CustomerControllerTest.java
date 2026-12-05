@@ -3,7 +3,11 @@ package com.zbank.customer.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zbank.customer.TestData;
 import com.zbank.customer.domain.ApplicationStatus;
+import com.zbank.customer.domain.DocumentType;
+import com.zbank.customer.domain.EmploymentType;
+import com.zbank.customer.dto.AddressResponse;
 import com.zbank.customer.dto.ApplicationResponse;
+import com.zbank.customer.dto.CustomerResponse;
 import com.zbank.customer.dto.PersonalDetailsRequest;
 import com.zbank.customer.exception.BusinessValidationException;
 import com.zbank.customer.exception.DuplicateApplicationException;
@@ -16,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -135,6 +140,33 @@ class CustomerControllerTest {
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_APPLICATION"));
+    }
+
+    @Test
+    void customerDetailsReturned() throws Exception {
+        UUID customerId = UUID.randomUUID();
+        when(applicationService.getCustomer(customerId)).thenReturn(new CustomerResponse(customerId, "John", "Doe",
+                LocalDate.of(1990, 5, 20), "john.doe@example.com", "+919876543210",
+                new AddressResponse("221B Baker Street", null, "London", "Greater London", "NW1 6XE", "United Kingdom"),
+                EmploymentType.SALARIED, "HCL Technologies", "Engineer", new BigDecimal("250000"), 1,
+                DocumentType.PASSPORT, "****4567", Instant.now()));
+
+        mockMvc.perform(get("/api/v1/customers/{id}", customerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customerId").value(customerId.toString()))
+                .andExpect(jsonPath("$.address.city").value("London"))
+                .andExpect(jsonPath("$.address.addressLine2").doesNotExist())
+                .andExpect(jsonPath("$.maskedDocumentNumber").value("****4567"));
+    }
+
+    @Test
+    void unknownCustomerReturns404() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(applicationService.getCustomer(id)).thenThrow(new ResourceNotFoundException("Customer", id));
+
+        mockMvc.perform(get("/api/v1/customers/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     @Test

@@ -31,10 +31,13 @@ Content-Type: application/json
   }
 }
 
-### 2. Get the application (replace the id)
+### 2. Get customer details (replace the id)
+GET http://localhost:8081/api/v1/customers/{{customerId}}
+
+### 3. Get the application (replace the id)
 GET http://localhost:8081/api/v1/customers/applications/{{applicationId}}
 
-### 3. Validation failure example -> 400
+### 4. Validation failure example -> 400
 POST http://localhost:8081/api/v1/customers
 Content-Type: application/json
 
@@ -46,7 +49,7 @@ Content-Type: application/json
   "identityDocument": { "documentType": "PAN", "documentNumber": "12345" }
 }
 
-### 4. Business rule failure example (under 18) -> 422
+### 5. Business rule failure example (under 18) -> 422
 POST http://localhost:8081/api/v1/customers
 Content-Type: application/json
 

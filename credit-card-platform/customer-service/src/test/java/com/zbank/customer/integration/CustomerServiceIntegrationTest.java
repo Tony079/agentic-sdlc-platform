@@ -81,6 +81,13 @@ class CustomerServiceIntegrationTest {
             assertThat(address.get("CITY")).isEqualTo("London");
             assertThat(address.get("POSTAL_CODE")).isEqualTo("NW1 6XE");
 
+            mockMvc.perform(get("/api/v1/customers/{id}", created.customerId()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.firstName").value("John"))
+                    .andExpect(jsonPath("$.address.city").value("London"))
+                    .andExpect(jsonPath("$.employmentType").value("SALARIED"))
+                    .andExpect(jsonPath("$.maskedDocumentNumber").value("****4567"));
+
             mockMvc.perform(get("/api/v1/customers/applications/{id}", created.applicationId()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.customerId").value(created.customerId().toString()));

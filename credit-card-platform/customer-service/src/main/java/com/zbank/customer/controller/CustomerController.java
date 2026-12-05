@@ -2,6 +2,7 @@ package com.zbank.customer.controller;
 
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.CreditCardApplicationRequest;
+import com.zbank.customer.dto.CustomerResponse;
 import com.zbank.customer.service.CustomerApplicationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -42,6 +43,14 @@ public class CustomerController {
     @ApiResponse(responseCode = "422", description = "Business validation failed")
     public ApplicationResponse submit(@Valid @RequestBody CreditCardApplicationRequest request) {
         return applicationService.submitApplication(request);
+    }
+
+    @GetMapping("/{customerId}")
+    @Operation(summary = "Get customer details by customer id (identity document number masked)")
+    @ApiResponse(responseCode = "200", description = "Customer found")
+    @ApiResponse(responseCode = "404", description = "Customer not found")
+    public CustomerResponse getCustomer(@PathVariable UUID customerId) {
+        return applicationService.getCustomer(customerId);
     }
 
     @GetMapping("/applications/{applicationId}")
