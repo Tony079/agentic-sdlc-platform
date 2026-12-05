@@ -1,0 +1,73 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: card-issuance-svc
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/card_issuance_db}
+    username: ${DB_USERNAME:zbank}
+    password: ${DB_PASSWORD:zbank}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+
+security:
+  hash:
+    # Must be identical in card-application-svc, card-issuance-svc and card-security-svc. Override in every real environment.
+    pepper: ${HASH_PEPPER:local-dev-pepper-change-me-0123456789}
+  crypto:
+    # Base64 of a 32-byte AES key. Override in every real environment.
+    key: ${CRYPTO_KEY:bG9jYWwtZGV2LWtleS0zMi1ieXRlcy1jaGFuZ2UtbWU=}
+
+issuance:
+  demo:
+    # Card and PIN delivery are out of scope. When true, the generated card number and first-time PIN
+    # are written to the log so the first-time login flow can be demonstrated. Keep false outside local demos.
+    log-credentials: ${DEMO_LOG_CREDENTIALS:false}
+
+outbox:
+  publisher:
+    enabled: true
+    interval-ms: 1000
+
+app:
+  kafka:
+    partitions: 6
+    replicas: 1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

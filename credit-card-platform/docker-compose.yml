@@ -1,0 +1,57 @@
+# Whole platform: infrastructure + the four services.
+# Build the jars first:  for s in */pom.xml; do (cd "$(dirname "$s")" && mvn -q package -DskipTests); done
+# Then:                  docker compose up --build
+name: zbank-credit-card
+
+include:
+  - infra/docker-compose.infra.yml
+
+x-common-env: &common-env
+  DB_USERNAME: zbank
+  DB_PASSWORD: zbank
+  KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  HASH_PEPPER: local-dev-pepper-change-me-0123456789
+  CRYPTO_KEY: bG9jYWwtZGV2LWtleS0zMi1ieXRlcy1jaGFuZ2UtbWU=
+
+services:
+  credit-rating-svc:
+    build: ./credit-rating-svc
+    ports: ["8082:8082"]
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/credit_rating_db
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  card-application-svc:
+    build: ./card-application-svc
+    ports: ["8081:8081"]
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/card_application_db
+      CREDIT_RATING_BASE_URL: http://credit-rating-svc:8082
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      credit-rating-svc: { condition: service_started }
+
+  card-issuance-svc:
+    build: ./card-issuance-svc
+    ports: ["8083:8083"]
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/card_issuance_db
+      DEMO_LOG_CREDENTIALS: "true"   # local demo only: logs generated card number + first-time PIN
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  card-security-svc:
+    build: ./card-security-svc
+    ports: ["8084:8084"]
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/card_security_db
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
