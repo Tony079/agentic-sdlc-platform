@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,7 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * End-to-end against an embedded Kafka broker and H2:
- * apply -> customer, address and application stored -> application-submitted event published.
+ * apply -> customer, address, application and outbox row stored -> outbox publisher sends the
+ * application-submitted event to Kafka -> outbox row marked SENT.
  */
 @SpringBootTest(properties = "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}")
 @AutoConfigureMockMvc
@@ -49,6 +51,18 @@ class CustomerServiceIntegrationTest {
     private EmbeddedKafkaBroker broker;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    private Map<String, Object> awaitOutboxSent(String key) throws InterruptedException {
+        String sql = "SELECT topic, event_id, status FROM outbox_events WHERE message_key = ?";
+        Instant deadline = Instant.now().plusSeconds(10);
+        Map<String, Object> row = jdbcTemplate.queryForMap(sql, key);
+        while (!"SENT".equals(row.get("STATUS")) && Instant.now().isBefore(deadline)) {
+            Thread.sleep(200);
+            row = jdbcTemplate.queryForMap(sql, key);
+        }
+        assertThat(row.get("STATUS")).isEqualTo("SENT");
+        return row;
+    }
 
     @Test
     void applicationIsCapturedAndEventPublished() throws Exception {
@@ -101,6 +115,11 @@ class CustomerServiceIntegrationTest {
             assertThat(event.get("customerId").asText()).isEqualTo(created.customerId().toString());
             assertThat(event.get("annualSalary").decimalValue()).isEqualByComparingTo("250000");
             assertThat(event.get("existingCreditCards").asInt()).isEqualTo(1);
+
+            // Outbox row stored in the same transaction and marked SENT once Kafka acknowledged it
+            Map<String, Object> outbox = awaitOutboxSent(created.applicationId().toString());
+            assertThat(outbox.get("TOPIC")).isEqualTo(TOPIC);
+            assertThat(outbox.get("EVENT_ID").toString()).isEqualTo(event.get("eventId").asText());
 
             // 4. Same identity document again -> 409
             mockMvc.perform(post("/api/v1/customers")

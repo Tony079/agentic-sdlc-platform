@@ -7,27 +7,30 @@ import com.zbank.customer.domain.Customer;
 import com.zbank.customer.domain.DocumentType;
 import com.zbank.customer.dto.ApplicationResponse;
 import com.zbank.customer.dto.PersonalDetailsRequest;
+import com.zbank.customer.config.KafkaTopicsProperties;
 import com.zbank.customer.event.ApplicationSubmittedEvent;
+import com.zbank.customer.outbox.OutboxWriter;
 import com.zbank.customer.exception.BusinessValidationException;
 import com.zbank.customer.exception.DuplicateApplicationException;
 import com.zbank.customer.exception.ResourceNotFoundException;
 import com.zbank.customer.mapper.CustomerMapper;
 import com.zbank.customer.repository.CreditCardApplicationRepository;
 import com.zbank.customer.repository.CustomerRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,10 +45,16 @@ class CustomerApplicationServiceTest {
     @Mock
     private ApplicationEligibilityValidator eligibilityValidator;
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private OutboxWriter outboxWriter;
 
-    @InjectMocks
     private CustomerApplicationService service;
+
+    @BeforeEach
+    void setUp() {
+        var topics = new KafkaTopicsProperties("zbank.customer.application-submitted", 3, (short) 1);
+        service = new CustomerApplicationService(customerRepository, applicationRepository, eligibilityValidator,
+                outboxWriter, topics);
+    }
 
     @Test
     void newCustomerApplicationIsSavedAndEventRaised() {
@@ -60,12 +69,18 @@ class CustomerApplicationServiceTest {
         assertThat(response.applicationId()).isEqualTo(100L);
         assertThat(response.customerId()).isEqualTo(1L);
 
-        ArgumentCaptor<ApplicationSubmittedEvent> event = ArgumentCaptor.forClass(ApplicationSubmittedEvent.class);
-        verify(eventPublisher).publishEvent(event.capture());
-        assertThat(event.getValue().applicationId()).isEqualTo(response.applicationId());
-        assertThat(event.getValue().annualSalary()).isEqualByComparingTo("250000");
-        assertThat(event.getValue().existingCreditCards()).isEqualTo(1);
-        assertThat(event.getValue().documentNumber()).isEqualTo("A1234567");
+        // Event stored in the outbox (same transaction), keyed by application id
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<UUID> eventId = ArgumentCaptor.forClass(UUID.class);
+        verify(outboxWriter).write(eq("zbank.customer.application-submitted"), eq("100"), eventId.capture(),
+                event.capture());
+        assertThat(event.getValue()).isInstanceOf(ApplicationSubmittedEvent.class);
+        ApplicationSubmittedEvent submitted = (ApplicationSubmittedEvent) event.getValue();
+        assertThat(submitted.eventId()).isEqualTo(eventId.getValue());
+        assertThat(submitted.applicationId()).isEqualTo(response.applicationId());
+        assertThat(submitted.annualSalary()).isEqualByComparingTo("250000");
+        assertThat(submitted.existingCreditCards()).isEqualTo(1);
+        assertThat(submitted.documentNumber()).isEqualTo("A1234567");
     }
 
     @Test
@@ -96,7 +111,7 @@ class CustomerApplicationServiceTest {
                 .isInstanceOf(DuplicateApplicationException.class);
         verify(customerRepository, never()).save(any());
         verify(applicationRepository, never()).save(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(outboxWriter, never()).write(any(), any(), any(), any());
     }
 
     @Test

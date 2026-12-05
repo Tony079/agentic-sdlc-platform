@@ -37,6 +37,12 @@ zbank:
       application-submitted: zbank.customer.application-submitted
       partitions: 3
       replicas: 1
+  outbox:
+    poll-interval-ms: 1000      # how often PENDING events are sent to Kafka
+    batch-size: 100
+    send-timeout-ms: 5000       # wait for Kafka's acknowledgement
+    retention-days: 7           # SENT events older than this are deleted
+    cleanup-cron: "0 0 * * * *" # hourly
 
 management:
   endpoints:

@@ -116,7 +116,9 @@ controller -> service -> repository (JPA, customer_db)
    |            |
   dto       validation + business rules
                 |
-     ApplicationEventPublisher --(AFTER_COMMIT)--> kafka/ApplicationEventRelay --> Kafka
+     outbox/OutboxWriter  (same transaction: customer + address + application + outbox row)
+                |
+     outbox_events table --(every 1 s)--> outbox/OutboxPublisher --> Kafka --> mark SENT
 ```
 
 | Package | Contents |
@@ -126,7 +128,7 @@ controller -> service -> repository (JPA, customer_db)
 | `validation` | `@ValidDocumentNumber`: the document number format depends on the document type |
 | `service` | `CustomerApplicationService` (apply + read), `ApplicationEligibilityValidator` (business rules as a list of functions) |
 | `domain` | JPA entities `Customer` (with embedded `Employment` and `IdentityDocument`), `Address` (own table) and `CreditCardApplication` |
-| `kafka` | After-commit publisher of `ApplicationSubmittedEvent` |
+| `outbox` | `OutboxEvent` entity, `OutboxWriter` (stores the event in the business transaction), `OutboxPublisher` (scheduled send to Kafka + cleanup) |
 | `config` | Topic creation, Clock, OpenAPI |
 | `exception` | Domain exceptions and `GlobalExceptionHandler` (RFC 7807 `ProblemDetail`) |
 
@@ -141,7 +143,13 @@ controller -> service -> repository (JPA, customer_db)
 | Not found | unknown application / customer id | 404 |
 
 ### Reliability
-* **Publish after commit**: `@TransactionalEventListener(AFTER_COMMIT)` sends to Kafka only if the database transaction succeeds. A publish failure is logged and never fails the customer's request. Next step for guaranteed delivery: transactional outbox table + Debezium or a poller.
+* **Transactional outbox** (solves the dual-write problem):
+  * `OutboxWriter` saves the event in `outbox_events` in the **same transaction** as the customer, address and application (`Propagation.MANDATORY` enforces this). Either everything is committed or nothing is.
+  * `OutboxPublisher` (`@Scheduled`, every 1 s) reads PENDING rows oldest first, sends each to Kafka, waits for the acknowledgement (`acks=all`) and marks it SENT.
+  * If Kafka is down, rows stay PENDING (`attempts` and `last_error` are recorded) and are retried on the next run. A run stops at the first failure so later events never overtake earlier ones.
+  * Delivery is **at-least-once**: a crash between Kafka's ack and the SENT update re-sends the event, so consumers de-duplicate on `eventId`.
+  * A cleanup job deletes SENT rows older than 7 days.
+  * Multiple instances: add `SELECT … FOR UPDATE SKIP LOCKED` or ShedLock so one row is published by one instance. At higher volume, Debezium (CDC on the outbox table) can replace polling.
 * **Idempotent producer** (`enable.idempotence=true`, `acks=all`), message key = applicationId.
 * **Optimistic locking** (`@Version`) on both entities; unique constraint on (document type, document number).
 
@@ -163,6 +171,7 @@ controller -> service -> repository (JPA, customer_db)
 erDiagram
     customers ||--|| addresses : "lives at"
     customers ||--o{ credit_card_applications : submits
+    credit_card_applications ||--o{ outbox_events : "message_key = application id"
     customers {
         bigint id PK "customer_seq"
         varchar first_name
@@ -193,5 +202,18 @@ erDiagram
         bigint customer_id FK
         varchar status
         timestamp submitted_at
+    }
+    outbox_events {
+        bigint id PK "outbox_seq"
+        uuid event_id "unique"
+        varchar event_type
+        varchar topic
+        varchar message_key
+        varchar payload "JSON"
+        varchar status "PENDING / SENT"
+        int attempts
+        varchar last_error
+        timestamp created_at
+        timestamp sent_at
     }
 ```

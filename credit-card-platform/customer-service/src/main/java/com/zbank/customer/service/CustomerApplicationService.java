@@ -9,12 +9,14 @@ import com.zbank.customer.dto.PersonalDetailsRequest;
 import com.zbank.customer.exception.BusinessValidationException;
 import com.zbank.customer.exception.DuplicateApplicationException;
 import com.zbank.customer.exception.ResourceNotFoundException;
+import com.zbank.customer.config.KafkaTopicsProperties;
+import com.zbank.customer.event.ApplicationSubmittedEvent;
 import com.zbank.customer.mapper.CustomerMapper;
+import com.zbank.customer.outbox.OutboxWriter;
 import com.zbank.customer.repository.CreditCardApplicationRepository;
 import com.zbank.customer.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Use case: "As a new customer, I should be able to apply for a credit card with the Z Bank".
  * Captures basic, employment and identity details. On valid information the customer and the
- * application are stored and an application-submitted event is published so that the
- * credit rating check can start (in the Credit Rating Service).
+ * application are stored together with an application-submitted event in the outbox; the
+ * event is then published to Kafka so the credit rating check can start (Credit Rating Service).
  */
 @Service
 public class CustomerApplicationService {
@@ -33,16 +35,19 @@ public class CustomerApplicationService {
     private final CustomerRepository customerRepository;
     private final CreditCardApplicationRepository applicationRepository;
     private final ApplicationEligibilityValidator eligibilityValidator;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxWriter outboxWriter;
+    private final KafkaTopicsProperties topics;
 
     public CustomerApplicationService(CustomerRepository customerRepository,
                                       CreditCardApplicationRepository applicationRepository,
                                       ApplicationEligibilityValidator eligibilityValidator,
-                                      ApplicationEventPublisher eventPublisher) {
+                                      OutboxWriter outboxWriter,
+                                      KafkaTopicsProperties topics) {
         this.customerRepository = customerRepository;
         this.applicationRepository = applicationRepository;
         this.eligibilityValidator = eligibilityValidator;
-        this.eventPublisher = eventPublisher;
+        this.outboxWriter = outboxWriter;
+        this.topics = topics;
     }
 
     @Transactional
@@ -59,8 +64,10 @@ public class CustomerApplicationService {
         CreditCardApplication application = applicationRepository.save(new CreditCardApplication(customer));
         log.info("Credit card application {} submitted for customer {}", application.getId(), customer.getId());
 
-        // Published to Kafka only after the transaction commits (see ApplicationEventRelay).
-        eventPublisher.publishEvent(CustomerMapper.toSubmittedEvent(application));
+        // Transactional outbox: the event is stored in the same transaction as the customer and the
+        // application, and OutboxPublisher sends it to Kafka. Data and event can never get out of sync.
+        ApplicationSubmittedEvent event = CustomerMapper.toSubmittedEvent(application);
+        outboxWriter.write(topics.applicationSubmitted(), application.getId().toString(), event.eventId(), event);
         return CustomerMapper.toResponse(application);
     }
 

@@ -14,7 +14,7 @@ The overall microservice architecture (including the services that are not imple
    * **Identity document**: document type and document number
 2. Validates the input (mandatory, format and business rules).
 3. Saves the customer and the application (status `SUBMITTED`).
-4. Publishes a `zbank.customer.application-submitted` event to Kafka. This is the hand-off that lets the Credit Rating Service run the credit check (acceptance criterion: *"On providing valid information, do check for user credit rating"*).
+4. Stores a `zbank.customer.application-submitted` event in the `outbox_events` table **in the same transaction**; the outbox publisher then sends it to Kafka. This is the hand-off that lets the Credit Rating Service run the credit check (acceptance criterion: *"On providing valid information, do check for user credit rating"*).
 
 Read endpoints:
 * `GET /api/v1/customers/{customerId}`: all captured customer details (personal, address, employment, identity with the document number masked)
@@ -30,9 +30,14 @@ sequenceDiagram
     participant K as Kafka
     C->>CS: POST /api/v1/customers
     CS->>CS: validate (400 / 422 / 409)
-    CS->>DB: save customer + application (SUBMITTED)
+    CS->>DB: one transaction: customer + address + application (SUBMITTED) + outbox row (PENDING)
     CS-->>C: 201 Created {applicationId, customerId, status}
-    CS->>K: zbank.customer.application-submitted (after commit)
+    loop every 1 second (OutboxPublisher)
+        CS->>DB: read PENDING outbox rows (oldest first)
+        CS->>K: zbank.customer.application-submitted
+        K-->>CS: ack
+        CS->>DB: mark row SENT
+    end
     Note over K: consumed by Credit Rating Service (not in this repo)
 ```
 
@@ -52,7 +57,7 @@ credit-card-platform/
     │   ├── repository/   Spring Data JPA
     │   ├── mapper/       DTO <-> entity <-> event mapping
     │   ├── event/        ApplicationSubmittedEvent
-    │   ├── kafka/        after-commit Kafka publisher
+    │   ├── outbox/       transactional outbox: entity, writer, scheduled Kafka publisher
     │   ├── config/       topic, Clock, OpenAPI
     │   └── exception/    RFC 7807 error handling
     ├── src/test/...      unit, web-layer and embedded-Kafka integration tests
@@ -114,7 +119,7 @@ curl -s -X POST http://localhost:8081/api/v1/customers -H 'Content-Type: applica
    → `201 Created` with `applicationId`, `customerId`, status `SUBMITTED`.
 
 2. Get the customer details: `GET http://localhost:8081/api/v1/customers/<customerId>` (document number masked as `****4567`).
-3. Get the application: `GET http://localhost:8081/api/v1/customers/applications/<applicationId>`. The stored rows are also visible in the H2 console: `SELECT * FROM customers; SELECT * FROM addresses;`.
+3. Get the application: `GET http://localhost:8081/api/v1/customers/applications/<applicationId>`. The stored rows are also visible in the H2 console: `SELECT * FROM customers; SELECT * FROM addresses; SELECT * FROM outbox_events;` (status `SENT` once Kafka acknowledged the event).
 4. Show the event in Kafka UI on topic `zbank.customer.application-submitted`.
 5. Show error handling: invalid fields → 400 with a field list; under 18 → 422; same passport again → 409.
 
@@ -128,7 +133,7 @@ cd customer-service && ./mvnw test
 
 ## Design points
 * Database per service; the Customer Service owns customer data and shares it only through a Kafka event.
-* The event is sent to Kafka **after the database commit**, so other services never see a rolled-back application. Next step for guaranteed delivery: transactional outbox.
+* **Transactional outbox**: the event is saved in `outbox_events` in the same transaction as the customer and application, so data and event can never get out of sync (no "dual write"). `OutboxPublisher` sends PENDING rows to Kafka every second, marks them SENT after Kafka's acknowledgement, and retries if Kafka is down. Delivery is at-least-once; consumers de-duplicate on `eventId`. A cleanup job deletes SENT rows after 7 days.
 * Kafka message key = applicationId, so all events for one application stay in order on one partition. Idempotent producer (`acks=all`).
 * Functional style: records, `Optional`, streams, business rules as a list of `Function`s, enums with behaviour.
 * Two validation layers: Bean Validation for format (400) and business rules (422/409); errors use RFC 7807 `ProblemDetail`.
