@@ -1,5 +1,7 @@
 # Z Bank — Credit Card Platform: Customer Service
 
+[![customer-service CI](https://github.com/Tony079/agentic-sdlc-platform/actions/workflows/customer-service-ci.yml/badge.svg?branch=claude/upbeat-clarke-5zj0c8)](https://github.com/Tony079/agentic-sdlc-platform/actions/workflows/customer-service-ci.yml)
+
 Solution for the **HCL Hackathon use case "Credit Card Application"**, built with Java 17, Spring Boot 3 and Kafka.
 
 This repository implements **only the Customer Service**: the *"Apply for a new credit card"* user story, where all the customer details are captured.
@@ -130,6 +132,13 @@ cd customer-service && ./mvnw test
 ```
 
 36 tests: document format rules, validators, service (Mockito), web layer (`@WebMvcTest`) and an end-to-end test with **embedded Kafka** (apply → details stored → event published). JaCoCo coverage report: `target/site/jacoco/index.html`.
+
+## Continuous integration
+
+GitHub Actions workflow: [`.github/workflows/customer-service-ci.yml`](../.github/workflows/customer-service-ci.yml). It runs on every push and pull request that touches `customer-service/`:
+
+1. **Build, test and coverage**: JDK 17 (Temurin, Maven cache) → `./mvnw -B -ntp verify` (all 45 tests, including the embedded-Kafka integration test) → coverage table in the run summary → test and JaCoCo reports uploaded as artifacts.
+2. **Build Docker image**: runs only if the tests pass and checks that the `Dockerfile` still builds (the image is not pushed).
 
 ## Design points
 * Database per service; the Customer Service owns customer data and shares it only through a Kafka event.
