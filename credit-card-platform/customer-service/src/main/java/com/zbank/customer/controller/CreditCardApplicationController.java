@@ -34,7 +34,7 @@ public class CreditCardApplicationController {
     @Operation(summary = "Apply for a new credit card")
     @ApiResponse(responseCode = "201", description = "Application submitted, credit check triggered")
     @ApiResponse(responseCode = "400", description = "Mandatory or format validation failed")
-    @ApiResponse(responseCode = "409", description = "An active application already exists")
+    @ApiResponse(responseCode = "409", description = "An application already exists for this identity document")
     @ApiResponse(responseCode = "422", description = "Business validation failed")
     public ResponseEntity<ApplicationResponse> apply(@Valid @RequestBody CreditCardApplicationRequest request) {
         ApplicationResponse response = applicationService.submitApplication(request);
@@ -44,7 +44,7 @@ public class CreditCardApplicationController {
     }
 
     @GetMapping("/{applicationId}")
-    @Operation(summary = "Track an application: status, credit score and allocated card")
+    @Operation(summary = "Get a submitted application by id")
     public ApplicationResponse getApplication(@PathVariable UUID applicationId) {
         return applicationService.getApplication(applicationId);
     }
