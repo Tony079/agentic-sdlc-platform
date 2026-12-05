@@ -7,16 +7,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
 import java.util.UUID;
 
 @RestController
@@ -31,16 +30,14 @@ public class CreditCardApplicationController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Apply for a new credit card")
     @ApiResponse(responseCode = "201", description = "Application submitted, credit check triggered")
     @ApiResponse(responseCode = "400", description = "Mandatory or format validation failed")
     @ApiResponse(responseCode = "409", description = "An application already exists for this identity document")
     @ApiResponse(responseCode = "422", description = "Business validation failed")
-    public ResponseEntity<ApplicationResponse> apply(@Valid @RequestBody CreditCardApplicationRequest request) {
-        ApplicationResponse response = applicationService.submitApplication(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}").buildAndExpand(response.applicationId()).toUri();
-        return ResponseEntity.created(location).body(response);
+    public ApplicationResponse apply(@Valid @RequestBody CreditCardApplicationRequest request) {
+        return applicationService.submitApplication(request);
     }
 
     @GetMapping("/{applicationId}")

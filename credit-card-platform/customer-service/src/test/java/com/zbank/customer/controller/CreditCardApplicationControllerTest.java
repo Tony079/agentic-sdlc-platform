@@ -20,7 +20,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -28,7 +27,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,7 +41,7 @@ class CreditCardApplicationControllerTest {
     private CustomerApplicationService applicationService;
 
     @Test
-    void validApplicationReturns201WithLocation() throws Exception {
+    void validApplicationReturns201() throws Exception {
         UUID applicationId = UUID.randomUUID();
         when(applicationService.submitApplication(any())).thenReturn(new ApplicationResponse(applicationId,
                 UUID.randomUUID(), ApplicationStatus.SUBMITTED, Instant.now()));
@@ -52,7 +50,7 @@ class CreditCardApplicationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(TestData.validRequest())))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", containsString("/api/v1/applications/" + applicationId)))
+                .andExpect(jsonPath("$.applicationId").value(applicationId.toString()))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
     }
 
