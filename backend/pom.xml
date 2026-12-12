@@ -68,7 +68,7 @@
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
-            <version>3.0.5</version>
+            <version>3.0.8</version>
         </dependency>
 
         <!-- R1-M4 repository snapshots: streamed tar/gzip reading, never extracted to disk (D-M4R-08). Apache-2.0. -->
