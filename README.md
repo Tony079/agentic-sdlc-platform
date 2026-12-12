@@ -1,81 +1,81 @@
-# Agentic SDLC Platform
+# Garuda — AI-assisted software delivery platform
 
-Turns a client requirement into reviewed, versioned engineering documents under human approval.
-Product scope: [`docs/product/PRD-v0.7.md`](docs/product/PRD-v0.7.md) (authority).
-Architecture: [`docs/architecture/TDD-v1.0.4.md`](docs/architecture/TDD-v1.0.4.md).
-Open decisions, conflicts and security gates: [`docs/decisions/decision-register.md`](docs/decisions/decision-register.md).
+**From business need to reviewed, working code.** A client submits a requirement; Garuda's AI agents take it through a
+business requirements document (BRD), technical design, estimate and delivery plan, then an **AI developer agent writes
+the code as GitHub pull requests**. People review and approve every stage, and **Garuda never merges** — a human does.
 
-## Status
+![Garuda sign-in](docs/images/garuda-sign-in.png)
 
-**Milestone 1 — foundation.** Tenant-aware sign-in, projects, audit trail and security events, on a modular
-monolith with PostgreSQL Row-Level Security.
+Built with **Java 21, Spring Boot, Spring Security, PostgreSQL (row-level security), React + TypeScript**, deployed with
+Docker Compose (local and Google Cloud). Personal project by [Tataji Gulamajji](https://github.com/tony079).
 
-**Milestone 2 — requirement management.** Create, edit, view, submit and cancel requirements with the eight PRD
-FR-REQ-01 fields, human-readable keys (`REQ-000123`), immutable revisions, optimistic locking, idempotent creation and
-a database-enforced workflow history (DRAFT → SUBMITTED, cancel). Requirements are visible to their owner only.
+## How it works
 
-**Milestone 3 — transactional outbox, job queue and routing.** Submission writes `RequirementSubmitted` to a
-transactional outbox in the same transaction. A separate **worker** process (login `sdlc_worker`) delivers events
-tenant by tenant under RLS and routes the requirement: existing repository → `REPO_VALIDATING` (a repository-validation
-job is queued; its handler arrives with the repository milestone), new product → `MANUAL_INTAKE`. The PostgreSQL job
-queue has leases, heartbeats, fencing epochs, bounded retries with backoff, dead-lettering and crash recovery. After
-submission the requirement type is locked; routed requirements are no longer editable.
+```mermaid
+flowchart LR
+    R[Requirement<br/>+ documents] --> B[BRD<br/>BA agent]
+    B --> D[Technical design<br/>Architect agent]
+    D --> E[Estimate<br/>Estimation agent]
+    E --> P[Delivery plan<br/>Planning agent]
+    P --> I[GitHub Issues]
+    I --> C[Development<br/>Developer agent]
+    C --> PR[Pull request]
+    PR -->|human review & merge| M[(Delivery branch)]
+```
 
-**Milestone 4 — attachments.** Clients attach PDF, DOCX, TXT and Markdown files (10 files, 20 MB each, 100 MB per
-requirement). Files are streamed into a private, encrypted store under opaque keys; the worker validates the real
-content (signatures, DOCX structure and decompression limits, text encoding) and scans it with ClamAV. Only clean files
-can be downloaded; malware is blocked and raises a security event; a scanner outage keeps files quarantined.
+| Stage | AI does | People do |
+|---|---|---|
+| **Requirement** | — | Write it, attach documents (virus-scanned), pick the environment |
+| **BRD** | Analyses documents and existing code, asks clarifying questions, drafts the BRD; every claim is checked against evidence (file and line) | Answer questions, review, approve |
+| **Technical design** | Proposes components, APIs, data changes, migration and test plan | Technical Approver reviews and approves |
+| **Estimate** | Breaks the design into work items with low/likely/high effort; flags gaps and implausible figures | Estimator adjusts, BRD Approver approves |
+| **Delivery plan** | Epics and user stories with acceptance criteria, in dependency order; pushed to **GitHub Issues** | Review, approve, push |
+| **Development** | Codes each story in an isolated sandbox (read, edit, build, test), then opens a **pull request** | Review and **merge** in GitHub; the next story starts from the merged code |
 
-**Milestone 5 — document processing.** Clean files are turned into text chunks (with page or heading labels and a
-full-text index) by an extractor that runs as a separate, restricted process; the worker validates its output before
-storing anything. Encrypted and image-only files are marked as not analysed (no OCR). **Extraction is switched off by
-default** (`SDLC_DOCUMENT_EXTRACTION_ENABLED`). When enabled it runs in a network-namespace sandbox with kernel limits
-(O-15, `docs/operations/extraction-isolation.md`); the local Compose stack enables it for synthetic test documents only.
+## Engineering highlights
 
-Review, clarification and approval workflows follow. Staff roles (Business Reviewer, Auditor, Platform Admin) wait
-for owner decision O-06.
+- **Multi-tenant by construction.** Every tenant table has `tenant_id` and **forced PostgreSQL row-level security**. The
+  tenant comes only from the server-side session and is set per transaction (`set_config(..., true)`), so a pooled
+  connection can never leak it; project-level access is enforced by RLS policies too.
+- **Security.** Server-side sessions (HttpOnly, SameSite=Strict cookies, absolute timeout), CSRF tokens, **Argon2id**
+  passwords, **TOTP two-factor** for admins and staff, login throttling, append-only audit history, two-person approval
+  for sensitive staff actions.
+- **Reliable background work.** Transactional outbox plus a PostgreSQL job queue with leases, heartbeats, fencing,
+  bounded retries with backoff and dead-lettering; long AI jobs run in a separate worker process.
+- **Model gateway.** One place for every LLM call: prompt registry with versions, JSON-schema-validated outputs,
+  **tool calling** (Azure OpenAI Responses API / Anthropic), cost tracking and budgets per organisation and requirement.
+- **Safe AI developer agent.** Code runs in a sandbox container with no credentials and egress limited to package
+  registries; the agent cannot touch CI configuration; work is committed only to `garuda/...` branches; unfinished work is
+  kept on a draft pull request and resumed on retry; stories run one at a time so pull requests do not conflict.
+- **Modular monolith.** Modules (`identity`, `tenancy`, `requirement`, `businessanalysis`, `modelgateway`, `queue`,
+  `sourcerepo`, `sandbox`, …) talk only through their `api` packages, enforced by **ArchUnit** tests. Schema changes
+  are Liquibase migrations run by a separate, privileged process; the API runs as a restricted database role.
 
-## Layout
+## Run it locally
 
-| Path | Contents |
-|---|---|
-| `backend/` | Java 21, Spring Boot 4.1, Maven. Modules under `io.github.tony079.sdlc`: `common`, `tenancy`, `identity`, `audit`, `securitymonitoring`, `project`, `requirement`, `workflow`, `outbox`, `queue`, `document`, `storage`, `scanner`, `docprocessing`, `modelgateway`, `migration` |
-| `backend/src/main/resources/db/changelog/` | Liquibase schema (applied only by the `migrate` process) |
-| `db/bootstrap/` | Database roles and schemas, run once by the PostgreSQL superuser |
-| `frontend/` | React 19, TypeScript, Vite |
-| `docker-compose.yml` | Local stack: PostgreSQL, migrate (one-shot), api, worker, ClamAV, web (nginx) |
-
-## Security model (Milestone 1)
-
-- Four database roles: `sdlc_owner` (owns objects, cannot log in), `sdlc_migrator` (Liquibase, acts as owner),
-  `sdlc_app` (API runtime: no owner rights, no RLS bypass, no DDL) and `sdlc_worker` (background worker: the same
-  restrictions, column-level grants for outbox delivery and the job queue, no DELETE, no access to requirement
-  content). The API never holds migration or worker credentials and cannot mark events delivered or touch jobs.
-- Every tenant-owned table has `tenant_id NOT NULL`, composite keys and **forced** RLS. The tenant comes only from
-  the authenticated session and is set per transaction (`set_config(..., true)`), so pooled connections cannot leak it.
-- Requests for another tenant's resource return 404 and are recorded as security events.
-- Audit trail is append-only for the application role and written in the same transaction as the change.
-- Server-side sessions (HttpOnly, SameSite=Strict cookies), CSRF token header, Argon2id passwords, login throttling.
-
-## Run locally with Docker Compose
+Requirements: Docker with Compose v2.
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and replace every placeholder value, then:
+Replace every placeholder in `.env` (passwords: `openssl rand -hex 24`; `SDLC_STORAGE_KEY` and `SDLC_MFA_KEY`:
+`openssl rand -base64 32`). Then:
 
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost:8080> and sign in with organisation `acme`, email `alice@acme.test` and the
-`SDLC_DEV_SEED_PASSWORD` from `.env`. Tenant `globex` (`gina@globex.test`) is a second tenant for isolation checks.
+Open <http://localhost:8080/o/acme/login> and sign in as `alice@acme.test` with the `SDLC_DEV_SEED_PASSWORD` from
+`.env` (the development seed creates the organisations `acme` and `globex`). The AI stages need a model provider
+(`SDLC_MODEL_*` in `.env`) and the GitHub integration a GitHub App (`SDLC_GITHUB_*`); without them the app runs and the
+AI work waits.
+
+Deploying to a Google Cloud VM with HTTPS: [`deploy/gcp/README.md`](deploy/gcp/README.md).
 
 ## Develop and test
 
-Backend tests need PostgreSQL 16. They use Testcontainers when Docker is available, or an existing server
-given by a superuser URL (the tests create their own roles, database and data):
+Backend (needs PostgreSQL 16 — Testcontainers when Docker is available, or a superuser URL):
 
 ```bash
 cd backend && ./mvnw verify
@@ -91,8 +91,36 @@ Frontend:
 cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Run the frontend against a local API (proxied, single origin):
+Frontend against a local API (proxied, single origin):
 
 ```bash
 cd frontend && SDLC_API_URL=http://localhost:8080 npm run dev
 ```
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `backend/` | Java 21, Spring Boot, Maven — the API and the worker (same image, different profiles) |
+| `backend/src/main/resources/db/changelog/` | Liquibase schema, applied only by the `migrate` process |
+| `backend/src/main/resources/prompts/` | Versioned prompts for the AI agents |
+| `frontend/` | React 19, TypeScript, Vite |
+| `devbox/`, `devbox-proxy/` | The AI developer agent's sandbox and its registry-only egress proxy |
+| `db/bootstrap/` | Database roles and schemas, run once by the PostgreSQL superuser |
+| `deploy/gcp/` | Google Cloud pilot deployment (Compose override, Caddy HTTPS, backups) |
+| `docs/` | Product requirements, architecture, decisions, operations runbooks |
+
+## Documentation
+
+- Architecture: [`docs/architecture/`](docs/architecture/) — start with
+  [`system-overview.md`](docs/architecture/system-overview.md) and the
+  [developer agent](docs/architecture/garuda-developer-agent.md)
+- Decisions: [`docs/decisions/decision-register.md`](docs/decisions/decision-register.md)
+- Operations: [`docs/operations/`](docs/operations/)
+
+## Status
+
+A working pilot: the full flow from requirement to merged pull requests runs end to end (a real project has been
+delivered through it wave by wave). Not yet production-hardened: production mode needs a managed key service and secrets
+store (Cloud KMS / Secret Manager adapters are the next step) — see
+[`docs/operations/production-deployment.md`](docs/operations/production-deployment.md).
