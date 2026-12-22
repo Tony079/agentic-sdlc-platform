@@ -1,6 +1,6 @@
 # Backend image: one artifact, two roles. Default command serves the API; with
 # "--spring.profiles.active=migrate" it applies migrations and exits.
-FROM maven:3.9.11-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
